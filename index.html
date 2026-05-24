@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html data-bs-theme="light" lang="ru">
+<head>
+<!-- Sentry/GlitchTip Error Tracking -->
+
+
+<script>
+        // Применяем тему до рендеринга чтобы избежать мерцания
+        (function () {
+            const theme = localStorage.getItem('theme') ||
+                (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+<title>OHPG - Калькулятор</title>
+<meta content="OHPG - онлайн калькулятор питательных растворов для гидропоники. Создавайте профили из солей, рассчитывайте концентраты А и Б." name="description"/>
+<meta content="OHPG - Калькулятор гидропоники" property="og:title"/>
+<meta content="Онлайн калькулятор питательных растворов. Макро и микроэлементы, концентраты А/Б, расчёт EC." property="og:description"/>
+
+
+<meta content="website" property="og:type"/>
+<meta content="гидропоника, калькулятор, NPK, питательный раствор, удобрения, концентраты, EC" name="keywords"/>
+<!-- JSON-LD структурированные данные -->
+
+<meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<!-- Resource hints: preconnect к внешним сервисам -->
+
+
+<!-- Favicon -->
+
+
+
+
+<!-- PWA Manifest -->
+
+<meta content="#A5DC86" name="theme-color"/>
+<!-- SEO Meta Tags -->
+<meta content="Калькулятор гидропонных растворов - точный расчет NPK удобрений, управление IoT устройствами и магазин для гидропоники" name="description"/>
+<meta content="гидропоника, калькулятор NPK, удобрения, гидропонные растворы, IoT, WEGA, ponics" name="keywords"/>
+
+<!-- Open Graph / Facebook -->
+<meta content="website" property="og:type"/>
+
+<meta content="
+            OHPG Калькулятор" property="og:title"/>
+<meta content="Точный расчет питательных растворов для гидропоники. Калькулятор NPK, управление IoT устройствами, магазин удобрений." property="og:description"/>
+
+
+
+<meta content="ru_RU" property="og:locale"/>
+
+<!-- Twitter -->
+<meta content="summary" name="twitter:card"/>
+
+<meta content="
+            OHPG Калькулятор" name="twitter:title"/>
+<meta content="Точный расчет питательных растворов для гидропоники" name="twitter:description"/>
+
+<!-- Canonical URL -->
+
+<!-- Robots (переопределяется в дочерних шаблонах) -->
+<!-- hreflang для мультиязычности -->
+
+
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css"/><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/><link href="./static/css/driver.css" rel="stylesheet"/>
+
+<link href="./static/calc/v2/css/v2-bundle.css" rel="stylesheet"/>
+<!-- Select2 Bootstrap 5 Theme (вынесено из compress, т.к. CDN не совместим с compressor) -->
+
+<script>
+            // Ранний патч MutationObserver.observe: игнорировать некорректные цели (не Node)
+            (function () {
+                try {
+                    var MO = window.MutationObserver || window.WebKitMutationObserver;
+                    if (MO && MO.prototype && !MO.prototype.__hpgPatchedObserve) {
+                        var orig = MO.prototype.observe;
+                        MO.prototype.observe = function (target, options) {
+                            try {
+                                if (!target || !(target instanceof Node)) {
+                                    try {
+                                        console.warn('[HPG][patch] MutationObserver.observe: skip non-Node target (early)', target);
+                                    } catch (_) {
+                                    }
+                                    return;
+                                }
+                            } catch (e) {
+                                if (!target || !(target && target.nodeType > 0)) return;
+                            }
+                            return orig.call(this, target, options);
+                        };
+                        MO.prototype.__hpgPatchedObserve = true;
+                    }
+                } catch (e) {
+                    try {
+                        console.warn('[HPG][patch] early MO setup failed', e);
+                    } catch (_) {
+                    }
+                }
+            })();
+        </script>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+
+
+
+<!-- Chart.js and Driver.js moved to end of body for deferred loading -->
+<script>
+            // Класс MM с константами
+            class MM {
+                static N = 14.0067;
+                static P = 30.973762;
+                static K = 39.0983;
+                static Ca = 40.078;
+                static Mg = 24.305;
+                static S = 32.065;
+                static Cl = 35.453;
+                static O = 15.999;
+                static H = 1.00784;
+            }
+
+            let m = MM;
+        </script>
+
+
+</head>
+<body>
+<div class="container-fluid">
+
+<!-- Toast Container -->
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1055;">
+<!-- Тосты будут добавляться сюда динамически -->
+</div>
+<div class="container">
+</div>
+<div class="container-fluid">
+<!-- Loader -->
+<div class="app-loading" id="loading-overlay">
+<div class="spinner"></div>
+<p>Загрузка калькулятора...</p>
+</div>
+<!-- Calculator -->
+<div class="calculator-app" data-profile-id="" id="calculator-app">
+<h1>OHPG</h1>
+<!-- ========== TOOLBAR ========== -->
+<div class="calc-toolbar">
+<!-- Primary buttons (always visible) -->
+<!-- Presets/Profiles -->
+<button class="toolbar-btn primary-alt" data-action="showPresetsModal" title="Выбрать готовый профиль">
+<i class="bi bi-lightning-charge-fill"></i> Профили
+            </button>
+<!-- Profile settings (name, type, templates) -->
+<!-- Save profile -->
+<!-- Reset changes -->
+<!-- Secondary buttons (hidden on mobile, in overflow menu) -->
+<!-- Instructions -->
+<button class="toolbar-btn toolbar-btn-secondary" id="instructions-btn" title="Инструкция">
+<i class="bi bi-question-circle"></i>
+</button>
+<!-- Tour -->
+<button class="toolbar-btn toolbar-btn-secondary" id="start-tour-btn" title="Обучение">
+<i class="bi bi-mortarboard"></i>
+</button>
+<!-- Element compatibility -->
+<button class="toolbar-btn toolbar-btn-secondary" data-bs-target="#blockingModal" data-bs-toggle="modal" title="Совместимость элементов">
+<i class="bi bi-shield-check"></i>
+</button>
+<!-- Print with instructions -->
+<button class="toolbar-btn toolbar-btn-secondary" id="btn-print-instructions" title="Печать с инструкцией">
+<i class="bi bi-printer"></i>
+</button>
+<!-- Overflow menu (mobile only) -->
+<div class="dropdown toolbar-overflow-menu">
+<button aria-expanded="false" class="toolbar-btn" data-bs-toggle="dropdown" title="Ещё" type="button">
+<i class="bi bi-three-dots-vertical"></i>
+</button>
+<ul class="dropdown-menu dropdown-menu-end">
+<li><a class="dropdown-item" data-overflow-action="instructions" href="#">
+<i class="bi bi-question-circle"></i> Инструкция
+                    </a></li>
+<li><a class="dropdown-item" data-overflow-action="tour" href="#">
+<i class="bi bi-mortarboard"></i> Обучение
+                    </a></li>
+<li><a class="dropdown-item" data-bs-target="#blockingModal" data-bs-toggle="modal" data-overflow-action="compatibility" href="#">
+<i class="bi bi-shield-check"></i> Совместимость
+                    </a></li>
+<li><a class="dropdown-item" data-overflow-action="print" href="#">
+<i class="bi bi-printer"></i> Печать
+                    </a></li>
+</ul>
+</div>
+</div>
+<!-- ========== HIDDEN SECTIONS ========== -->
+<!-- Exchange string -->
+<div class="collapsible-section" id="section-exchange">
+<h3 class="ohpg-section-title">Строка обмена</h3>
+<textarea class="ohpg-textarea" id="exchange-textarea" readonly=""></textarea>
+<button class="btn btn-sm btn-outline-secondary ohpg-mt-8" data-action="copyToClipboard" data-target="exchange-textarea">Копировать
+            </button>
+</div>
+<!-- JSON -->
+<div class="collapsible-section json-section" id="section-json">
+<h3 class="ohpg-section-title">JSON состояние</h3>
+<textarea id="json-textarea" readonly=""></textarea>
+<button class="btn btn-sm btn-outline-secondary ohpg-mt-8" data-action="copyToClipboard" data-target="json-textarea">Копировать JSON
+            </button>
+</div>
+<!-- PPM / mmol -->
+<div class="collapsible-section" id="section-ppm">
+<h3 class="ohpg-section-title">PPM / ммоль</h3>
+<table class="ohpg-ppm-table">
+<thead>
+<tr class="ohpg-ppm-header">
+<th>Элемент</th>
+<th class="text-right">PPM</th>
+<th class="text-right">ммоль/л</th>
+<th class="text-right">мэкв/л</th>
+</tr>
+</thead>
+<tbody id="ppm-table-body">
+<!-- Filled by JS -->
+</tbody>
+</table>
+</div>
+<!-- Preset selection modal -->
+<div class="app-modal d-none" data-action="closeModalOverlay" id="presets-modal">
+<div class="modal-content ohpg-max-w-800">
+<div class="modal-header">
+<h3><i class="bi bi-lightning-charge me-2"></i>Выбор профиля</h3>
+<button class="modal-close" data-action="closePresetsModal">×</button>
+</div>
+<div class="modal-body ohpg-modal-body-compact">
+<!-- Substrate tabs -->
+<div class="preset-tabs">
+<button class="preset-tab active" data-substrate="hydro">
+<i class="bi bi-droplet"></i> Гидропоника
+                        </button>
+<button class="preset-tab" data-substrate="coco">
+<i class="bi bi-tree"></i> Кокос
+                        </button>
+<button class="preset-tab" data-substrate="rockwool">
+<i class="bi bi-box"></i> Минвата
+                        </button>
+<button class="preset-tab preset-tab-boost" data-substrate="boost">
+<i class="bi bi-lightning"></i> Буст
+                        </button>
+<button class="preset-tab preset-tab-classic" data-substrate="classic">
+<i class="bi bi-book"></i> Классика
+                        </button>
+<button class="preset-tab preset-tab-crop" data-substrate="crop">
+<i class="bi bi-flower1"></i> Культуры
+                        </button>
+<button class="preset-tab preset-tab-community" data-substrate="community">
+<i class="bi bi-people"></i> Сообщество
+                        </button>
+</div>
+<!-- Community profiles panel (shown when community tab active) -->
+<div id="community-tab-panel" style="display:none;">
+<div class="preset-search-wrap">
+<input autocomplete="off" class="preset-search" id="community-search" oninput="filterCommunityTab(this.value)" placeholder="Поиск по названию, NPK..." type="search"/>
+</div>
+<div class="py-2" id="community-tab-list">
+<div class="text-center text-muted small py-3">Загрузка...</div>
+</div>
+</div>
+<!-- Search -->
+<div class="preset-search-wrap">
+<input autocomplete="off" class="preset-search" id="preset-search" placeholder="Поиск..." type="search"/>
+</div>
+<!-- Mode description -->
+<div class="preset-mode-info">
+<div class="preset-mode-info-content" id="preset-mode-description">
+<strong>Обычный режим:</strong> полностью заменяет текущий профиль выбранными значениями.
+                        </div>
+</div>
+<!-- Presets table -->
+<div class="preset-table-wrap">
+<table class="preset-table">
+<thead>
+<tr>
+<th class="w-140">Фаза</th>
+<th>N</th>
+<th>P</th>
+<th>K</th>
+<th>Ca</th>
+<th>Mg</th>
+<th>S</th>
+<th class="w-60"></th>
+</tr>
+</thead>
+<tbody id="preset-table-body">
+<!-- Заполняется JS -->
+</tbody>
+</table>
+</div>
+<!-- Micro (collapsible) -->
+<details class="preset-micro-details">
+<summary>Микроэлементы (Fe, Mn, B, Zn, Cu, Mo)</summary>
+<div class="preset-micro-table-wrap">
+<table class="preset-table preset-micro-table">
+<thead>
+<tr>
+<th class="w-140">Фаза</th>
+<th>Fe</th>
+<th>Mn</th>
+<th>B</th>
+<th>Zn</th>
+<th>Cu</th>
+<th>Mo</th>
+</tr>
+</thead>
+<tbody id="preset-micro-table-body">
+<!-- Заполняется JS -->
+</tbody>
+</table>
+</div>
+</details>
+<!-- Источники пресетов культур -->
+<div class="preset-crops-source d-none" id="preset-crops-source">
+<i class="bi bi-journal-text"></i>
+                        Источник:
+                        <a href="https://www.nouryon.com/globalassets/inriver/resources/nutrient-solutions-for-greenhouse-crops-v4-2020.pdf" rel="noopener" target="_blank">Nutrient Solutions for Greenhouse Crops v4, 2020</a>
+                        — Nouryon, SQM, YARA, Eurofins Agro
+                    </div>
+<!-- Boost modes explanation -->
+<div class="boost-explanation d-none" id="boost-explanation">
+<div class="boost-explanation-header">
+<i class="bi bi-exclamation-triangle-fill"></i>
+<strong>Как работают режимы буста</strong>
+</div>
+<div class="boost-explanation-body">
+<p>Буст <u>не заменяет</u> профиль, а <strong>модифицирует текущий</strong>:</p>
+<ul>
+<li><strong>P-буст</strong> — устанавливает P=40 ppm для стимуляции цветения. <span class="text-danger">Максимум 3-5 дней!</span> Высокий P блокирует Ca/Mg/Fe.
+                                </li>
+<li><strong>K-буст</strong> — увеличивает K на +20% для созревания плодов. Максимум 5-7 дней.
+                                </li>
+<li><strong>Ca-буст</strong> — увеличивает Ca на +20% для профилактики вершинной гнили.
+                                </li>
+</ul>
+<p class="boost-warning-text"><i class="bi bi-arrow-return-left"></i> После буста вернитесь к базовому профилю!</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ========== PROFILE SETTINGS MODAL ========== -->
+<div class="app-modal d-none" data-action="closeModalOverlay" id="profile-settings-modal">
+<div class="modal-content ohpg-max-w-700">
+<div class="modal-header">
+<h3><i class="bi bi-gear me-2"></i>Профиль</h3>
+<button class="modal-close" data-action="closeProfileSettings">×</button>
+</div>
+<!-- Tabs -->
+<div class="ohpg-profile-tabs">
+<button class="ohpg-profile-tab active" data-action="switchProfileTab" data-tab="settings">
+<i class="bi bi-sliders me-1"></i>Настройки
+                    </button>
+<button class="ohpg-profile-tab" data-action="switchProfileTab" data-tab="share">
+<i class="bi bi-share me-1"></i>Поделиться
+                    </button>
+<button class="ohpg-profile-tab" data-action="switchProfileTab" data-tab="journal">
+<i class="bi bi-journal-text me-1"></i>Журнал
+                    </button>
+</div>
+<div class="modal-body ohpg-modal-body-scroll">
+<!-- ===== TAB: SETTINGS ===== -->
+<div class="profile-tab-content" id="profile-tab-settings">
+<div class="ohpg-grid">
+<div>
+<label class="ohpg-form-label">Название профиля</label>
+<input class="ohpg-select" id="profile-name-input" placeholder="Мой профиль" type="text"/>
+</div>
+<div>
+<label class="ohpg-form-label">Тип системы</label>
+<select class="ohpg-select" id="profile-system-type">
+<option value="hydro">Гидропоника (DWC/NFT)</option>
+<option value="coco">Кокосовый субстрат</option>
+<option value="rockwool">Минвата</option>
+<option value="soil">Почва</option>
+<option value="other">Другое</option>
+</select>
+</div>
+<div>
+<label class="ohpg-form-label">Краткое описание</label>
+<textarea class="ohpg-textarea" id="profile-notes-input" placeholder="Описание профиля..." rows="2"></textarea>
+</div>
+</div>
+<div class="ohpg-section-divider ohpg-flex-end">
+<button class="ohpg-btn ohpg-btn-lg ohpg-btn-primary" data-action="saveProfileSettings">
+<i class="bi bi-check-lg"></i> Сохранить
+                            </button>
+</div>
+</div>
+<!-- ===== ВКЛАДКА: ЖУРНАЛ ===== -->
+<div class="profile-tab-content d-none" id="profile-tab-journal">
+<!-- Публикация журнала -->
+<!-- Форма новой записи -->
+<div class="ohpg-journal-form" id="journal-entry-form">
+<div class="ohpg-journal-form-row">
+<select class="ohpg-journal-select" id="journal-entry-type">
+<option value="observation">Наблюдение</option>
+<option value="solution_change">Замена раствора</option>
+<option value="watering">Полив</option>
+<option value="problem">Проблема</option>
+<option value="harvest">Урожай</option>
+<option value="other">Другое</option>
+</select>
+<select class="ohpg-journal-select-flex" id="journal-entry-box">
+<option value="">-- Бокс --</option>
+</select>
+<select class="ohpg-journal-select-flex" id="journal-entry-mixer">
+<option value="">-- Миксер --</option>
+</select>
+</div>
+<textarea class="ohpg-journal-textarea" id="journal-entry-text" placeholder="Что произошло?..." rows="2"></textarea>
+<div class="ohpg-journal-form-footer">
+<div class="ohpg-journal-metric">
+<label class="ohpg-journal-metric-label">pH:</label>
+<input class="ohpg-journal-metric-input" id="journal-entry-ph" max="14" min="0" placeholder="--" step="0.1" type="number"/>
+</div>
+<div class="ohpg-journal-metric">
+<label class="ohpg-journal-metric-label">EC:</label>
+<input class="ohpg-journal-metric-input" id="journal-entry-ec" min="0" placeholder="--" step="0.1" type="number"/>
+</div>
+<div class="ohpg-journal-metric">
+<label class="ohpg-journal-metric-label">t:</label>
+<input class="ohpg-journal-metric-input" id="journal-entry-temp" placeholder="--" step="0.1" type="number"/>
+</div>
+<label class="ohpg-flex-option ohpg-text-sm ohpg-text-muted">
+<input checked="" id="journal-entry-snapshot" type="checkbox"/> + профиль
+                                </label>
+<label class="ohpg-journal-photo-btn" title="Прикрепить фото">
+<i class="bi bi-camera"></i>
+<input accept="image/*" class="ohpg-journal-photo-input" id="journal-entry-photo" type="file"/>
+</label>
+<div class="ohpg-flex-1"></div>
+<button class="ohpg-btn ohpg-btn-success" data-action="addJournalEntry">
+<i class="bi bi-plus-lg"></i> Добавить
+                                </button>
+</div>
+<div class="ohpg-journal-photo-preview-wrap" id="journal-photo-preview"></div>
+</div>
+<!-- Фильтры -->
+<div class="ohpg-journal-filters">
+<select class="ohpg-journal-filter-select" data-action="renderJournalEntries" id="journal-filter-type">
+<option value="">Все типы</option>
+<option value="observation">Наблюдения</option>
+<option value="solution_change">Замены</option>
+<option value="watering">Поливы</option>
+<option value="problem">Проблемы</option>
+<option value="harvest">Урожай</option>
+</select>
+<select class="ohpg-journal-filter-select" data-action="renderJournalEntries" id="journal-filter-box">
+<option value="">Все боксы</option>
+</select>
+<div class="ohpg-flex-1"></div>
+<span class="ohpg-journal-count" id="journal-count">0 записей</span>
+</div>
+<!-- Список записей -->
+<div class="ohpg-journal-entries" id="journal-entries-list">
+<div class="ohpg-journal-empty-state">
+<i class="bi bi-journal-text ohpg-journal-icon"></i>
+                                Журнал пуст. Добавьте первую запись!
+                            </div>
+</div>
+</div>
+<!-- ===== TAB: КОНЦЕНТРАТЫ ===== -->
+</div>
+</div>
+</div>
+<!-- ========== SOLUTION PARAMS ========== -->
+<section class="params-section params-solution" id="solution-section">
+<div class="params-header">
+<i class="bi bi-droplet-fill"></i>
+<span>Раствор</span>
+</div>
+<div class="params-grid">
+<div class="param-card param-ec">
+<label>EC</label>
+<input data-field="ec" data-precision="2" step="0.01" type="number"/>
+<span class="param-unit">mS/cm</span>
+<span class="param-ec-acids-note" id="ec-acids-note" style="display:none">солей</span>
+</div>
+<div class="param-card param-ppm">
+<label>PPM</label>
+<span class="param-value-large" data-field="ppm" data-precision="0"></span>
+</div>
+<div class="param-card param-ec-ion" id="ec-ion-card">
+<label>
+                        EC<sub>ion</sub>
+<button aria-label="Подробнее" class="osmotic-info-btn" id="ec-ion-info-btn" type="button">
+<i class="bi bi-info-circle"></i>
+</button>
+</label>
+<span class="param-value-large" data-field="ec_ion" data-precision="2"></span>
+<span class="param-unit">mS/cm</span>
+</div>
+<div class="param-card param-ph-calc" id="ph-calc-card">
+<label>
+                        pH<sub>calc</sub>
+<button aria-label="Подробнее" class="osmotic-info-btn" id="ph-calc-info-btn" type="button">
+<i class="bi bi-info-circle"></i>
+</button>
+</label>
+<span class="param-value-large" data-field="ph_calc" data-precision="1"></span>
+</div>
+<!-- Осмотическое давление -->
+<div class="param-card param-osmotic" id="osmotic-card">
+<label>
+                        π
+                        <button aria-label="Подробнее" class="osmotic-info-btn" id="osmotic-info-btn" type="button">
+<i class="bi bi-info-circle"></i>
+</button>
+</label>
+<span class="param-value-large" data-field="osmotic_pressure" data-precision="2"></span>
+<span class="param-unit">бар</span>
+<span class="osmotic-badge" id="osmotic-badge"></span>
+</div>
+</div>
+<!-- Попап: осмотическое давление -->
+<div class="osmotic-popup d-none" id="osmotic-popup" role="tooltip">
+<button class="osmotic-popup-close" id="osmotic-popup-close" type="button">×</button>
+<h6 class="osmotic-popup-title">Осмотическое давление</h6>
+<p class="osmotic-popup-desc">π (бар) ≈ 0.36 × EC. Чтобы корень поглощал воду, его внутреннее давление должно быть выше давления раствора снаружи. При слишком высоком EC вода перестаёт поступать — растение вянет даже при поливе. В жару критично вдвойне.</p>
+<table class="osmotic-popup-table">
+<thead><tr><th>EC</th><th>π (бар)</th><th>Культура</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>0.5–1.0</td><td>0.2–0.4</td><td>Рассада, клубника</td><td class="osmotic-level-low">↓ Низкое</td></tr>
+<tr><td>1.5–2.0</td><td>0.5–0.7</td><td>Зелень, огурец</td><td class="osmotic-level-normal">✓ Норма</td></tr>
+<tr><td>2.0–2.5</td><td>0.7–0.9</td><td>Томат, перец, базилик</td><td class="osmotic-level-normal">✓ Норма</td></tr>
+<tr><td>2.5–3.5</td><td>0.9–1.3</td><td>Томат генеративный, дыня</td><td class="osmotic-level-caution">○ Допустимо</td></tr>
+<tr><td>3.5–5.0</td><td>1.3–1.8</td><td>Роза, томат стресс</td><td class="osmotic-level-stress">⚠ Стресс</td></tr>
+<tr><td>5.0–7.0</td><td>1.8–2.5</td><td>Устойчивые к соли</td><td class="osmotic-level-severe">⚠⚠ Сильный стресс</td></tr>
+<tr><td>&gt;8.0</td><td>&gt;2.9</td><td>Любые</td><td class="osmotic-level-critical">✗ Критично</td></tr>
+</tbody>
+</table>
+<p class="osmotic-popup-note">💡 В жару растение испаряет больше воды — тот же EC создаёт больший стресс.</p>
+</div>
+<!-- Попап ECion -->
+<div class="osmotic-popup d-none" id="ec-ion-popup" role="tooltip">
+<button class="osmotic-popup-close" id="ec-ion-popup-close" type="button">×</button>
+<h6 class="osmotic-popup-title">EC<sub>ion</sub> — расчётный EC по ионам</h6>
+<p class="osmotic-popup-desc">Считается из ионных концентраций (NO₃⁻, H₂PO₄⁻, SO₄²⁻, NH₄⁺, K⁺, Ca²⁺, Mg²⁺, Fe²⁺, Cl⁻) методом Дебая–Хюккеля — с учётом активности ионов в растворе.</p>
+<p class="osmotic-popup-desc">Это НЕ концентрация на литр, а физический EC раствора по составу элементов. При смене поля EC — масштабируются граммы, а элементы-цели остаются → ECion не меняется.</p>
+<p class="osmotic-popup-note">💡 Если ECion ≈ EC — рецепт согласован. Если сильно расходятся — проверь состав.</p>
+</div>
+<!-- Попап PHcalc -->
+<div class="osmotic-popup d-none" id="ph-calc-popup" role="tooltip">
+<button class="osmotic-popup-close" id="ph-calc-popup-close" type="button">×</button>
+<h6 class="osmotic-popup-title">pH<sub>calc</sub> — расчётный pH</h6>
+<p class="osmotic-popup-desc">Оценка pH по соотношению NH₄/NO₃ и кислотным добавкам. Формула: pH = 6.5 − 2.0 × (NH₄/N) − 0.4 × кислоты(мэкв/л).</p>
+<p class="osmotic-popup-desc">Точность ±0.3–0.5 pH. Зависит от буферности воды и субстрата. Используй только как ориентир — всегда измеряй pH-метром!</p>
+<p class="osmotic-popup-note">💡 Чистый NO₃ → pH ~6.5. Добавление NH₄ снижает pH. HNO₃/H₂SO₄/H₃PO₄ также снижают.</p>
+</div>
+<!-- NPK для упаковки -->
+<div class="npk-label" id="npk-label">
+<div class="npk-row">
+<code id="npk-ratios"></code>
+<button class="npk-copy-btn" data-action="copyToClipboard" data-copy-target="npk-ratios" title="Копировать" type="button">
+<i class="bi bi-copy"></i>
+</button>
+</div>
+<div class="npk-row">
+<code id="npk-percents"></code>
+<button class="npk-copy-btn" data-action="copyToClipboard" data-copy-target="npk-percents" title="Копировать" type="button">
+<i class="bi bi-copy"></i>
+</button>
+</div>
+<div class="npk-row" id="npk-exchange-row">
+<code id="npk-exchange"></code>
+<button class="npk-copy-btn" data-action="copyToClipboard" data-copy-target="npk-exchange" title="Копировать" type="button">
+<i class="bi bi-copy"></i>
+</button>
+</div>
+<div class="npk-row" id="npk-micro-pct-row" style="display:none">
+<code id="npk-micro-pct"></code>
+<button class="npk-copy-btn" data-action="copyToClipboard" data-copy-target="npk-micro-pct" title="Копировать" type="button">
+<i class="bi bi-copy"></i>
+</button>
+</div>
+</div>
+<!-- Общий итог по ценам -->
+<div class="price-summary" id="price-summary">
+<span class="price-summary-item">
+<span class="price-label">Макро:</span>
+<span class="price-value" data-field="total_macro_price" data-precision="2">0</span> ₽
+                </span>
+<span class="price-summary-item">
+<span class="price-label">Микро:</span>
+<span class="price-value" data-field="total_micro_price" data-precision="2">0</span> ₽
+                </span>
+<span class="price-summary-item price-summary-total">
+<span class="price-label">Итого:</span>
+<span class="price-value" id="total-price-all">0</span> ₽
+                </span>
+</div>
+</section>
+<!-- ========== ДИАГНОСТИКА БАЛАНСА ========== -->
+<div class="diagnostics-card" id="card-diagnostics">
+<div class="diag-header" id="diag-header-toggle" style="cursor: pointer;">
+<i class="bi bi-heart-pulse"></i>
+<span class="diag-header-title">Диагностика</span>
+<i class="bi bi-chevron-down diag-collapse-icon ms-1"></i>
+<span class="diag-header-badge" id="diagStatusBadge"></span>
+<select class="diag-substrate-select" id="diag-substrate-select" title="Субстрат">
+<option value="hydro">Гидро</option>
+<option value="coco">Кокос</option>
+<option value="rockwool">Минвата</option>
+</select>
+<button class="matrix-toggle-btn" id="ratio-matrix-btn" title="Показать матрицу" type="button">
+<i class="bi bi-grid-3x3"></i>
+</button>
+</div>
+<div class="diag-body">
+<!-- Редактируемые карточки соотношений -->
+<div class="diag-ratio-cards" id="diag-ratio-cards">
+<div class="param-card ratio-card" data-max="2.5" data-min="1.0" data-ratio="k_n" data-tooltip="K:N - Калий к Азоту
+Рекомендуемо: 1.0-2.5">
+<label>K:N</label>
+<input data-field="ratio_k_n" data-precision="2" step="0.01" type="number"/>
+<span class="ratio-hint">1.0-2.5</span>
+</div>
+<div class="param-card ratio-card" data-max="2.0" data-min="0.8" data-ratio="k_ca" data-tooltip="K:Ca - Калий к Кальцию
+Рекомендуемо: 0.8-2.0">
+<label>K:Ca</label>
+<input data-field="ratio_k_ca" data-precision="2" step="0.01" type="number"/>
+<span class="ratio-hint">0.8-2.0</span>
+</div>
+<div class="param-card ratio-card" data-max="7.0" data-min="3.0" data-ratio="k_mg" data-tooltip="K:Mg - Калий к Магнию
+Рекомендуемо: 3.0-7.0">
+<label>K:Mg</label>
+<input data-field="ratio_k_mg" data-precision="2" step="0.01" type="number"/>
+<span class="ratio-hint">3.0-7.0</span>
+</div>
+<div class="param-card ratio-card" data-max="4.0" data-min="2.0" data-ratio="ca_mg" data-tooltip="Ca:Mg - Кальций к Магнию
+Рекомендуемо: 2.0-4.0">
+<label>Ca:Mg</label>
+<input data-field="ratio_ca_mg" data-precision="2" step="0.01" type="number"/>
+<span class="ratio-hint">2.0-4.0</span>
+</div>
+<div class="param-card ratio-card ratio-card-nh4" data-max="25" data-min="5" data-ratio="no3_nh4" data-tooltip="NO3:NH4 - Нитрат к Аммонию
+NH4: 4-20% от NO3" id="nh4-ratio-card">
+<label class="nh4-ratio-label">
+<span id="nh4-ratio-format-label">NO3:NH4</span>
+<button class="nh4-ratio-toggle" id="nh4-ratio-toggle" title="Переключить формат" type="button">
+<i class="bi bi-arrow-repeat"></i>
+</button>
+</label>
+<!-- Формат ratio (NO3:NH4 как X:1) - по умолчанию -->
+<div class="nh4-ratio-input-wrap" id="nh4-ratio-ratio">
+<input data-field="ratio_no3_nh4" data-precision="1" step="0.1" type="number"/>
+</div>
+<!-- Формат % (nh4/no3 как доля) -->
+<div class="nh4-ratio-input-wrap" id="nh4-ratio-percent" style="display: none;">
+<input data-field="nh4_nh3_ratio" data-precision="2" step="0.01" type="number"/>
+</div>
+<span class="ratio-hint" id="nh4-ratio-hint">5-25</span>
+<span class="nh4-ratio-text" id="nh4-ratio-text">1 к 14</span>
+</div>
+</div>
+<!-- Детальная диагностика: микро-соотношения и рекомендации -->
+<div class="px-3 pb-2" id="diagnostics-content"></div>
+<!-- Ионная активность Ca/Mg -->
+<hr class="diag-divider"/>
+<div class="ion-activity-block px-3 pb-2">
+<div class="ion-activity-header">
+<span class="ion-activity-title">Ионная активность</span>
+<button aria-label="Подробнее" class="ion-activity-info-btn" id="ion-activity-info-btn" type="button">
+<i class="bi bi-info-circle"></i>
+</button>
+</div>
+<div class="ion-activity-rows">
+<div class="ion-activity-row">
+<span class="ion-activity-label">Ca²⁺</span>
+<span class="ion-activity-gamma">γ=<span data-field="ca_gamma" data-precision="3">-</span></span>
+<span class="ion-activity-value" data-field="ca_active" data-precision="1">-</span>
+<span class="ion-activity-unit">ppm</span>
+<span class="ion-activity-badge" id="ca-activity-badge"></span>
+</div>
+<div class="ion-activity-row">
+<span class="ion-activity-label">Mg²⁺</span>
+<span class="ion-activity-gamma">γ=<span data-field="mg_gamma" data-precision="3">-</span></span>
+<span class="ion-activity-value" data-field="mg_active" data-precision="1">-</span>
+<span class="ion-activity-unit">ppm</span>
+<span class="ion-activity-badge" id="mg-activity-badge"></span>
+</div>
+</div>
+<!-- Попап с пояснением -->
+<div class="ion-activity-popup d-none" id="ion-activity-popup" role="tooltip">
+<button class="ion-activity-popup-close" id="ion-activity-popup-close" type="button">×</button>
+<h6 class="ion-activity-popup-title">Ионная активность</h6>
+<p class="ion-activity-popup-desc">Корень поглощает не количество иона в растворе, а его активность — реальную «доступную» долю. В насыщенном растворе ионы мешают друг другу и их активность ниже концентрации. Коэффициент γ (Дебай–Хюккель) показывает эту поправку: при EC=1.5 γ≈0.45 для Ca²⁺, при EC=3.0 γ≈0.35.</p>
+<table class="ion-activity-popup-table">
+<thead>
+<tr><th>Элемент</th><th>Оптимум</th><th>Мин.</th><th>Критично</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>Ca²⁺ act.</td>
+<td class="ion-activity-ok">80–120 ppm</td>
+<td class="ion-activity-warn">60 ppm</td>
+<td class="ion-activity-crit">&lt;40 ppm</td>
+</tr>
+<tr>
+<td>Mg²⁺ act.</td>
+<td class="ion-activity-ok">20–40 ppm</td>
+<td class="ion-activity-warn">15 ppm</td>
+<td class="ion-activity-crit">&lt;12 ppm</td>
+</tr>
+</tbody>
+</table>
+<p class="ion-activity-popup-note">💡 Даже при «правильном» ppm Ca/Mg растение может испытывать дефицит — если EC слишком высокий, активность падает.</p>
+</div>
+</div>
+<!-- Дисклеймер -->
+<div class="px-3 pb-2 pt-1" style="font-size: 0.72rem; color: var(--bs-secondary-color, #6c757d); line-height: 1.3;">
+<i class="bi bi-info-circle me-1"></i>Это рекомендации, а не правила. Красный показатель — повод обратить внимание, но опытный агроном может осознанно выходить за рамки.
+    </div>
+<!-- Плавающая матрица соотношений -->
+<div class="ratio-matrix-float d-none" id="ratio-matrix">
+<div class="matrix-header">
+<span>Матрица</span>
+<button aria-label="Закрыть" class="btn-close btn-close-white btn-sm" id="ratio-matrix-close-btn" type="button"></button>
+</div>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>N</th>
+<th>P</th>
+<th>K</th>
+<th>Ca</th>
+<th>Mg</th>
+<th>S</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-header">N</td>
+<td class="cell-diagonal">1</td>
+<td><span data-computed="ratio_n_p">-</span></td>
+<td><input class="matrix-input" data-computed="ratio_n_k_val" data-ratio="n_k" step="0.01" type="number"/></td>
+<td><span data-computed="ratio_n_ca">-</span></td>
+<td><span data-computed="ratio_n_mg">-</span></td>
+<td><span data-computed="ratio_n_s">-</span></td>
+</tr>
+<tr>
+<td class="cell-header">P</td>
+<td><span data-computed="ratio_p_n">-</span></td>
+<td class="cell-diagonal">1</td>
+<td><span data-computed="ratio_p_k">-</span></td>
+<td><span data-computed="ratio_p_ca">-</span></td>
+<td><span data-computed="ratio_p_mg">-</span></td>
+<td><span data-computed="ratio_p_s">-</span></td>
+</tr>
+<tr>
+<td class="cell-header">K</td>
+<td><input class="matrix-input" data-computed="ratio_k_n_val" data-ratio="k_n" step="0.01" type="number"/></td>
+<td><span data-computed="ratio_k_p">-</span></td>
+<td class="cell-diagonal">1</td>
+<td><input class="matrix-input" data-computed="ratio_k_ca_val" data-ratio="k_ca" step="0.01" type="number"/></td>
+<td><input class="matrix-input" data-computed="ratio_k_mg_val" data-ratio="k_mg" step="0.01" type="number"/></td>
+<td><span data-computed="ratio_k_s">-</span></td>
+</tr>
+<tr>
+<td class="cell-header">Ca</td>
+<td><span data-computed="ratio_ca_n">-</span></td>
+<td><span data-computed="ratio_ca_p">-</span></td>
+<td><input class="matrix-input" data-computed="ratio_ca_k_val" data-ratio="ca_k" step="0.01" type="number"/></td>
+<td class="cell-diagonal">1</td>
+<td><input class="matrix-input" data-computed="ratio_ca_mg_val" data-ratio="ca_mg" step="0.01" type="number"/></td>
+<td><span data-computed="ratio_ca_s">-</span></td>
+</tr>
+<tr>
+<td class="cell-header">Mg</td>
+<td><span data-computed="ratio_mg_n">-</span></td>
+<td><span data-computed="ratio_mg_p">-</span></td>
+<td><input class="matrix-input" data-computed="ratio_mg_k_val" data-ratio="mg_k" step="0.01" type="number"/></td>
+<td><input class="matrix-input" data-computed="ratio_mg_ca_val" data-ratio="mg_ca" step="0.01" type="number"/></td>
+<td class="cell-diagonal">1</td>
+<td><span data-computed="ratio_mg_s">-</span></td>
+</tr>
+<tr>
+<td class="cell-header">S</td>
+<td><span data-computed="ratio_s_n">-</span></td>
+<td><span data-computed="ratio_s_p">-</span></td>
+<td><span data-computed="ratio_s_k">-</span></td>
+<td><span data-computed="ratio_s_ca">-</span></td>
+<td><span data-computed="ratio_s_mg">-</span></td>
+<td class="cell-diagonal">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><!-- /diag-body -->
+</div>
+<!-- ========== ВОДА / КИСЛОТЫ ========== -->
+<div class="section-card section-water collapsible-section visible" id="section-water-acids">
+<div class="section-header" data-action="toggleWaterAcidsSection">
+<div class="section-header-left">
+<i class="bi bi-droplet-half"></i>
+<h2>Вода / Кислоты</h2>
+</div>
+<div class="section-header-right">
+<i class="bi bi-chevron-down section-toggle-icon" id="water-acids-toggle-icon"></i>
+</div>
+</div>
+<div class="section-body" id="water-acids-content">
+<div class="tabs-compact">
+<button class="tab-compact active" data-tab="water"><i class="bi bi-moisture"></i> Вода</button>
+<button class="tab-compact" data-tab="acids"><i class="bi bi-prescription2"></i> Кислоты</button>
+</div>
+<div class="tab-content active" id="tab-water">
+<div class="water-grid">
+<div class="water-item">
+<span class="elem-symbol">Ca</span>
+<input data-field="water_ca_percent" data-precision="2" id="water_ca_percent" step="0.01" type="number"/>
+<span class="oxide">CaO</span>
+<input data-field="water_cao_percent" data-precision="2" id="water_cao_percent" step="0.01" type="number"/>
+<span class="ppm-value" data-field="water_ca_ppm" data-precision="1">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+<div class="water-item">
+<span class="elem-symbol">Mg</span>
+<input data-field="water_mg_percent" data-precision="2" id="water_mg_percent" step="0.01" type="number"/>
+<span class="oxide">MgO</span>
+<input data-field="water_mgo_percent" data-precision="2" id="water_mgo_percent" step="0.01" type="number"/>
+<span class="ppm-value" data-field="water_mg_ppm" data-precision="1">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+<div class="water-item">
+<span class="elem-symbol">S</span>
+<input data-field="water_s_percent" data-precision="2" id="water_s_percent" step="0.01" type="number"/>
+<span class="oxide">SO₃</span>
+<input data-field="water_so3_percent" data-precision="2" id="water_so3_percent" step="0.01" type="number"/>
+<span class="ppm-value" data-field="water_s_ppm" data-precision="1">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+<div class="water-item">
+<span class="elem-symbol">Fe</span>
+<input data-field="water_fe_percent" data-precision="3" id="water_fe_percent" step="0.001" type="number"/>
+<span class="oxide">Fe₂O₃</span>
+<input data-field="water_fe2o3_percent" data-precision="3" id="water_fe2o3_percent" step="0.001" type="number"/>
+<span class="ppm-value" data-field="water_fe_ppm" data-precision="2">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+<div class="water-item">
+<span class="elem-symbol">K</span>
+<input data-field="water_k_percent" data-precision="2" id="water_k_percent" step="0.01" type="number"/>
+<span class="oxide">K₂O</span>
+<input data-field="water_k2o_percent" data-precision="2" id="water_k2o_percent" step="0.01" type="number"/>
+<span class="ppm-value" data-field="water_k_ppm" data-precision="1">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+<div class="water-item">
+<span class="elem-symbol">P</span>
+<input data-field="water_p_percent" data-precision="2" id="water_p_percent" step="0.01" type="number"/>
+<span class="oxide">P₂O₅</span>
+<input data-field="water_p2o5_percent" data-precision="2" id="water_p2o5_percent" step="0.01" type="number"/>
+<span class="ppm-value" data-field="water_p_ppm" data-precision="1">0</span>
+<span class="ppm-unit">ppm</span>
+</div>
+</div>
+</div>
+<div class="tab-content" id="tab-acids">
+<div class="acids-list">
+<div class="acid-row hno3">
+<span class="acid-formula">HNO₃</span>
+<div class="acid-input-group">
+<input data-field="hno3_concentration" data-precision="0" step="1" type="number"/>
+<span class="unit">%</span>
+</div>
+<div class="acid-input-group">
+<input data-field="hno3_grams" data-precision="2" step="0.01" type="number"/>
+<span class="unit">г</span>
+</div>
+<div class="acid-input-group">
+<input id="hno3_ml" step="0.01" type="number"/>
+<span class="unit">мл</span>
+</div>
+<span class="acid-ppm ohpg-text-amber">
+<span data-field="hno3_n_ppm" data-precision="1">0</span> ppm N
+                            </span>
+</div>
+<div class="acid-row h3po4">
+<span class="acid-formula">H₃PO₄</span>
+<div class="acid-input-group">
+<input data-field="h3po4_concentration" data-precision="0" step="1" type="number"/>
+<span class="unit">%</span>
+</div>
+<div class="acid-input-group">
+<input data-field="h3po4_grams" data-precision="2" step="0.01" type="number"/>
+<span class="unit">г</span>
+</div>
+<div class="acid-input-group">
+<input id="h3po4_ml" step="0.01" type="number"/>
+<span class="unit">мл</span>
+</div>
+<span class="acid-ppm ohpg-link-blue">
+<span data-field="h3po4_p_ppm" data-precision="1">0</span> ppm P
+                            </span>
+</div>
+<div class="acid-row h2so4">
+<span class="acid-formula">H₂SO₄</span>
+<div class="acid-input-group">
+<input data-field="h2so4_concentration" data-precision="0" step="1" type="number"/>
+<span class="unit">%</span>
+</div>
+<div class="acid-input-group">
+<input data-field="h2so4_grams" data-precision="2" step="0.01" type="number"/>
+<span class="unit">г</span>
+</div>
+<div class="acid-input-group">
+<input id="h2so4_ml" step="0.01" type="number"/>
+<span class="unit">мл</span>
+</div>
+<span class="acid-ppm ohpg-link-pink">
+<span data-field="h2so4_s_ppm" data-precision="1">0</span> ppm S
+                            </span>
+</div>
+</div>
+</div>
+</div>
+</div><!-- /section-water-acids -->
+<!-- ========== МАКРОЭЛЕМЕНТЫ ========== -->
+<div class="section-card section-macro">
+<div class="section-header">
+<div class="section-header-left">
+<i class="bi bi-gem"></i>
+<h2>Макроэлементы</h2>
+<button class="unit-btn" id="toggle-units" title="Переключить: PPM / ммоль / мэкв" type="button">
+                        PPM
+                    </button>
+</div>
+<div class="section-header-right">
+<div class="ion-balance">
+<span class="cation">+ <span data-field="cation_sum" data-precision="2">0</span> мэкв</span>
+<span class="anion">- <span data-field="anion_sum" data-precision="2">0</span> мэкв</span>
+</div>
+</div>
+</div>
+<div class="section-body">
+<section class="macro-section">
+<!-- N отдельно -->
+<div class="n-separate">
+<span class="n-label">N:</span>
+<span class="n-value" data-base-field="n" data-field="n" data-precision="2" data-unit-convertible=""></span>
+</div>
+<!-- Остальные элементы -->
+<div class="elements-2rows">
+<div class="elements-row-labels">
+<span class="elem-label">NO3</span>
+<span class="elem-label">NH4</span>
+<span class="elem-label">P</span>
+<span class="elem-label">K</span>
+<span class="elem-label">Ca</span>
+<span class="elem-label">Mg</span>
+<span class="elem-label">S</span>
+<span class="elem-label">Cl</span>
+</div>
+<div class="elements-row-values">
+<input data-base-field="no3" data-field="no3" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="nh4" data-field="nh4" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="p" data-field="p" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="k" data-field="k" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="ca" data-field="ca" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="mg" data-field="mg" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="s" data-field="s" data-precision="2" data-unit-convertible="" type="number"/>
+<input data-base-field="cl" data-field="cl" data-precision="2" data-unit-convertible="" type="number"/>
+</div>
+</div>
+<!-- Строка "из воды" (отдельный grid для выравнивания) -->
+<div class="elements-row-water ohpg-water-row" id="water-row">
+<span class="ohpg-cell-p2-center" data-field="hno3_no3_ppm" data-precision="1" data-water-label="NO3"></span>
+<span class="ohpg-cell-p2-center"></span>
+<span class="ohpg-cell-p2-center" data-field="water_p_ppm" data-precision="1" data-water-label="P"></span>
+<span class="ohpg-cell-p2-center" data-field="water_k_ppm" data-precision="1" data-water-label="K"></span>
+<span class="ohpg-cell-p2-center" data-field="water_ca_ppm" data-precision="1" data-water-label="Ca"></span>
+<span class="ohpg-cell-p2-center" data-field="water_mg_ppm" data-precision="1" data-water-label="Mg"></span>
+<span class="ohpg-cell-p2-center" data-field="water_s_ppm" data-precision="1" data-water-label="S"></span>
+<span class="ohpg-cell-p2-center"></span>
+</div>
+</section>
+</div><!-- /section-body macro -->
+</div><!-- /section-card macro -->
+<!-- ========== СОЛИ ========== -->
+<div class="section-card section-salts">
+<div class="section-header">
+<div class="section-header-left">
+<i class="bi bi-box-seam"></i>
+<h2>Соли</h2>
+</div>
+<div class="section-header-right">
+<div class="col-toggles">
+<button class="col-toggle" id="toggle-standard" type="button">Стандарт</button>
+<button class="col-toggle active" id="toggle-percent" type="button">Состав %</button>
+<button class="col-toggle" id="toggle-mono" type="button">Моноконц.</button>
+<button class="col-toggle" id="toggle-prices" type="button">Цены</button>
+</div>
+</div>
+</div>
+<div class="section-body ohpg-section-body-compact">
+<table class="salts-combined-table" id="salts-table">
+<thead>
+<tr>
+<th>Соль<button class="pin-column-btn" id="pin-salt-column" title="Закрепить столбец" type="button"><i class="bi bi-pin-angle"></i></button><button class="compact-column-btn" id="compact-salt-column" title="Компактный режим" type="button"><i class="bi bi-arrows-collapse"></i></button></th>
+<th>Вес</th>
+<th class="col-percent col-percent-1">Состав %<button class="percent-help-btn" id="percent-help-btn" title="Как вводить проценты" type="button"><i class="bi bi-question-circle"></i></button></th>
+<th class="col-percent col-percent-2"></th>
+<th class="col-percent col-percent-3"></th>
+<th class="col-mono col-mono-tara">Тара</th>
+<th class="col-mono col-mono-gl">г/л</th>
+<th class="col-mono col-mono-ml">мл</th>
+<th class="col-mono col-mono-g">г</th>
+<th class="col-mono col-mono-gml">г/мл</th>
+<th class="col-price col-price-pg">₽/г</th>
+<th class="col-price col-price-total">Цена</th>
+</tr>
+</thead>
+<tbody>
+<!-- Ca(NO3)2 - Кальциевая селитра -->
+<tr>
+<td class="salt-name-cell">
+<div class="salt-formula" data-salt-formula="cano3">Ca(NO₃)₂·4H₂O</div>
+<select class="salt-preset" data-salt="cano3"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_cano3" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">Ca <input class="percent-input" data-field="cano3_ca" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">NO₃ <input class="percent-input" data-field="cano3_no3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3 col-percent-nh4-cano3">NH₄ <input class="percent-input" data-field="cano3_nh4" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_cano3" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_cano3" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_cano3" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_cano3" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_cano3" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_cano3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_cano3" data-precision="2"></span></td>
+</tr>
+<!-- KNO3 - Калиевая селитра -->
+<tr>
+<td class="salt-name-cell">
+<div class="salt-formula" data-salt-formula="kno3">KNO₃</div>
+<select class="salt-preset" data-salt="kno3"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_kno3" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">K <input class="percent-input" data-field="kno3_k" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">NO₃ <input class="percent-input" data-field="kno3_no3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_kno3" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_kno3" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_kno3" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_kno3" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_kno3" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_kno3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_kno3" data-precision="2"></span></td>
+</tr>
+<!-- NH4NO3 - Аммиачная селитра -->
+<tr>
+<td class="salt-name-cell">
+<label class="salt-toggle" title="Использовать NH₄NO₃ в расчёте">
+<input checked="" data-field="use_nh4no3" type="checkbox"/>
+<span class="salt-formula" data-salt-formula="nh4no3">NH₄NO₃</span>
+</label>
+<select class="salt-preset" data-salt="nh4no3"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_nh4no3" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">NH₄ <input class="percent-input" data-field="nh4no3_nh4" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">NO₃ <input class="percent-input" data-field="nh4no3_no3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_nh4no3" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_nh4no3" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_nh4no3" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_nh4no3" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_nh4no3" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_nh4no3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_nh4no3" data-precision="2"></span></td>
+</tr>
+<!-- MgSO4 - Сульфат магния -->
+<tr>
+<td class="salt-name-cell">
+<div class="salt-formula" data-salt-formula="mgso4">MgSO₄·7H₂O</div>
+<select class="salt-preset" data-salt="mgso4"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_mgso4" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">Mg <input class="percent-input" data-field="mgso4_mg" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">S <input class="percent-input" data-field="mgso4_s" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_mgso4" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_mgso4" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_mgso4" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_mgso4" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_mgso4" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_mgso4" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_mgso4" data-precision="2"></span></td>
+</tr>
+<!-- KH2PO4 - Монофосфат калия -->
+<tr>
+<td class="salt-name-cell">
+<div class="salt-formula" data-salt-formula="kh2po4">KH₂PO₄</div>
+<select class="salt-preset" data-salt="kh2po4"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_kh2po4" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">K <input class="percent-input" data-field="kh2po4_k" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">P <input class="percent-input" data-field="kh2po4_p" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_kh2po4" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_kh2po4" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_kh2po4" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_kh2po4" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_kh2po4" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_kh2po4" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_kh2po4" data-precision="2"></span></td>
+</tr>
+<!-- K2SO4 - Сульфат калия -->
+<tr>
+<td class="salt-name-cell">
+<label class="salt-toggle" title="Использовать K₂SO₄ в расчёте">
+<input checked="" data-field="use_k2so4" type="checkbox"/>
+<span class="salt-formula" data-salt-formula="k2so4">K₂SO₄</span>
+</label>
+<select class="salt-preset" data-salt="k2so4"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_k2so4" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">K <input class="percent-input" data-field="k2so4_k" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">S <input class="percent-input" data-field="k2so4_s" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_k2so4" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_k2so4" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_k2so4" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_k2so4" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_k2so4" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_k2so4" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_k2so4" data-precision="2"></span></td>
+</tr>
+<!-- Mg(NO3)2 - Магниевая селитра -->
+<tr>
+<td class="salt-name-cell">
+<label class="salt-toggle" title="Использовать Mg(NO₃)₂ в расчёте">
+<input checked="" data-field="use_mgno3" type="checkbox"/>
+<span class="salt-formula" data-salt-formula="mgno3">Mg(NO₃)₂·6H₂O</span>
+</label>
+<select class="salt-preset" data-salt="mgno3"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_mgno3" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">Mg <input class="percent-input" data-field="mgno3_mg" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">NO₃ <input class="percent-input" data-field="mgno3_no3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_mgno3" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_mgno3" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_mgno3" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_mgno3" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_mgno3" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_mgno3" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_mgno3" data-precision="2"></span></td>
+</tr>
+<!-- CaCl2 - Хлорид кальция -->
+<tr>
+<td class="salt-name-cell">
+<label class="salt-toggle" title="Использовать CaCl₂ в расчёте">
+<input checked="" data-field="use_cacl2" type="checkbox"/>
+<span class="salt-formula" data-salt-formula="cacl2">CaCl₂·2H₂O</span>
+</label>
+<select class="salt-preset" data-salt="cacl2"></select>
+</td>
+<td><input class="grams-input" data-auto-unit="grams" data-current-unit="g" data-field="g_cacl2" data-precision="2" step="0.01" type="number"/> <span class="grams-unit-label"></span></td>
+<td class="col-percent col-percent-1">Ca <input class="percent-input" data-field="cacl2_ca" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-2">Cl <input class="percent-input" data-field="cacl2_cl" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-percent col-percent-3"></td>
+<td class="col-mono col-mono-tara"><input class="w-55" data-field="tara_cacl2" data-precision="0" step="100" type="number" value="1000"/></td>
+<td class="col-mono col-mono-gl"><input class="w-55" data-field="gl_cacl2" data-precision="0" step="1" type="number"/></td>
+<td class="col-mono col-mono-ml"><span data-field="ml_cacl2" data-precision="1"></span></td>
+<td class="col-mono col-mono-g"><span data-field="gg_cacl2" data-precision="2"></span></td>
+<td class="col-mono col-mono-gml"><span data-field="gml_cacl2" data-precision="3"></span></td>
+<td class="col-price col-price-pg"><input class="w-70" data-field="p_cacl2" data-precision="2" step="0.01" type="number"/></td>
+<td class="col-price col-price-total"><span data-field="calc_p_cacl2" data-precision="2"></span></td>
+</tr>
+</tbody>
+</table>
+</div><!-- /section-body salts -->
+</div><!-- /section-card salts -->
+<!-- ========== МИКРОЭЛЕМЕНТЫ ========== -->
+<div class="section-card section-micro">
+<div class="section-header">
+<div class="section-header-left">
+<i class="bi bi-stars"></i>
+<h2>Микроэлементы</h2>
+<span class="ohpg-unit-label" id="micro-unit-label">(ppb)</span>
+<button class="unit-btn" id="toggle-micro-units" title="Переключить: ppb / ppm / µмоль" type="button">ppb
+                    </button>
+</div>
+</div>
+<div class="section-body">
+<section class="micro-section">
+<div class="elements-2rows">
+<div class="elements-row-labels">
+<span class="elem-label">Fe</span>
+<span class="elem-label">Mn</span>
+<span class="elem-label">B</span>
+<span class="elem-label">Zn</span>
+<span class="elem-label">Cu</span>
+<span class="elem-label">Mo</span>
+<span class="elem-label">Co</span>
+<span class="elem-label">Si</span>
+</div>
+<div class="elements-row-values">
+<input data-base-field="fe" data-field="fe" data-precision="2" data-unit-convertible="" step="0.1" type="number"/>
+<input data-base-field="mn" data-field="mn" data-precision="2" data-unit-convertible="" step="0.01" type="number"/>
+<input data-base-field="b" data-field="b" data-precision="2" data-unit-convertible="" step="0.01" type="number"/>
+<input data-base-field="zn" data-field="zn" data-precision="2" data-unit-convertible="" step="0.01" type="number"/>
+<input data-base-field="cu" data-field="cu" data-precision="2" data-unit-convertible="" step="0.01" type="number"/>
+<input data-base-field="mo" data-field="mo" data-precision="3" data-unit-convertible="" step="0.01" type="number"/>
+<input data-base-field="co" data-field="co" data-precision="3" data-unit-convertible="" step="0.001" type="number"/>
+<input data-base-field="si" data-field="si" data-precision="2" data-unit-convertible="" step="0.1" type="number"/>
+</div>
+</div>
+</section>
+<!-- ========== ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА МИКРОЭЛЕМЕНТОВ ========== -->
+<div class="micro-mode-switcher">
+<span class="mode-label">Режим:</span>
+<label>
+<input checked="" id="micro-mode-salts" name="micro_mode" type="radio" value="salts"/>
+<span>Соли (хелаты)</span>
+</label>
+<label>
+<input id="micro-mode-complex" name="micro_mode" type="radio" value="complex"/>
+<span>Комплекс</span>
+</label>
+<label>
+<input id="micro-mode-both" name="micro_mode" type="radio" value="both"/>
+<span>Соли + Комплекс</span>
+</label>
+</div>
+<!-- ========== БЛОК СОЛЕЙ МИКРОЭЛЕМЕНТОВ ========== -->
+<div id="micro-salts-block">
+<!-- Кнопки toggle для микро -->
+<div class="column-toggles ohpg-mb-8">
+<button class="column-toggle" id="toggle-micro-mono" type="button">Моноконц.</button>
+<button class="column-toggle" id="toggle-micro-prices" type="button">Цены</button>
+</div>
+<table class="micro-salts-table hide-mono hide-price ohpg-micro-table" id="micro-salts-table">
+<thead>
+<tr class="ohpg-micro-table-header">
+<th class="ohpg-th-el">Эл.</th>
+<th class="ohpg-cell-p8-left">Тип соли</th>
+<th class="ohpg-th-percent">%</th>
+<th class="ohpg-th-grams">Вес/л</th>
+<th class="ohpg-th-per-sol">На р-р</th>
+<th class="ohpg-th-ml">мл</th>
+<th class="col-micro-mono ohpg-cell-p8-w55">Тара</th>
+<th class="col-micro-mono ohpg-cell-p8-w55">г/л</th>
+<th class="col-micro-mono ohpg-cell-p8-w55">г/мл</th>
+<th class="col-micro-price ohpg-cell-p8-w55">₽/г</th>
+<th class="col-micro-price ohpg-cell-p8-w55">Цена</th>
+<th class="ohpg-th-empty"></th>
+</tr>
+</thead>
+<!-- Динамический контент рендерится через MicroSourcesRenderer -->
+<tbody id="micro-sources-container">
+<!-- Будет заполнено JS -->
+</tbody>
+<tfoot>
+<!-- Итого солей -->
+<tr class="ohpg-tr-total">
+<td class="ohpg-micro-td-total" colspan="4">Итого солей:</td>
+<td class="ohpg-micro-td-total-value" colspan="8"><span data-field="gmsum" data-precision="3"></span> г / <span data-field="total_micro_price" data-precision="2"></span> ₽
+                            </td>
+</tr>
+</tfoot>
+</table>
+<!-- Кнопка перехода в режим комплекса -->
+<div class="ohpg-empty-center">
+<button class="ohpg-btn-action" id="btn-salts-to-complex" title="Конвертировать соли в комплекс и переключить режим" type="button">
+                            Перевести в комплекс →
+                        </button>
+</div>
+</div><!-- /micro-salts-block -->
+<!-- ========== БЛОК КОМПЛЕКСА ========== -->
+<div class="d-none" id="micro-complex-block">
+<div class="ohpg-micro-complex-card">
+<div class="ohpg-micro-complex-layout">
+<div>
+<strong class="ohpg-micro-complex-title">МИКРОКОМПЛЕКС</strong>
+<p class="ohpg-label-hint" style="margin: 4px 0 8px;">Концентрат В — готовится 1 раз, хранится отдельно</p>
+<p class="ohpg-micro-complex-subtitle">Состав комплекса (% содержания элемента):</p>
+<div class="ohpg-micro-complex-grid">
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-fe">Fe</span>
+<input class="w-50" data-field="complex_fe" data-precision="2" step="0.01" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-mn">Mn</span>
+<input class="w-50" data-field="complex_mn" data-precision="2" step="0.01" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-b">B</span>
+<input class="w-50" data-field="complex_b" data-precision="2" step="0.01" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-zn">Zn</span>
+<input class="w-50" data-field="complex_zn" data-precision="2" step="0.01" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-cu">Cu</span>
+<input class="w-50" data-field="complex_cu" data-precision="3" step="0.001" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-mo">Mo</span>
+<input class="w-50" data-field="complex_mo" data-precision="3" step="0.001" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-co">Co</span>
+<input class="w-50" data-field="complex_co" data-precision="3" step="0.001" type="number"/> %
+                            </span>
+<span class="ohpg-flex-gap-4">
+<span class="ohpg-micro-el-si">Si</span>
+<input class="w-50" data-field="complex_si" data-precision="3" step="0.001" type="number"/> %
+                            </span>
+</div>
+</div>
+<div class="ohpg-micro-complex-right">
+<div class="text-center">
+<div class="ohpg-hint-amber-small">Граммы/л</div>
+<input class="ohpg-input-w80-center" data-field="g_micro_complex" data-precision="3" step="0.001" type="number"/>
+</div>
+<div class="text-center">
+<div class="ohpg-hint-amber-small">₽/г</div>
+<input class="w-60" data-field="p_cmplx" data-precision="2" step="0.01" type="number"/>
+</div>
+</div>
+</div>
+</div>
+<!-- Кнопка перехода в режим солей -->
+<div class="ohpg-empty-center">
+<button class="ohpg-btn-action" id="btn-complex-to-salts" title="Конвертировать комплекс в соли и переключить режим" type="button">
+                            ← Перевести в соли
+                        </button>
+</div>
+</div><!-- /micro-complex-block -->
+<!-- Состав смеси — общая строка для всех режимов -->
+<div class="ohpg-micro-composition-row">
+<small>Состав: <span id="micro-composition-text">-</span></small>
+</div>
+</div><!-- /section-body micro -->
+</div><!-- /section-card micro -->
+<!-- ========== КОНЦЕНТРАТЫ A/B/C ========== -->
+<div class="section-card section-conc">
+<div class="section-header">
+<div class="section-header-left">
+<i class="bi bi-cup-straw"></i>
+<h2>Концентраты</h2>
+<button class="btn btn-link p-0 ms-1" data-bs-target="#concHelpModal" data-bs-toggle="modal" title="Инструкция по приготовлению" type="button">
+<i class="bi bi-question-circle text-primary"></i>
+</button>
+<span class="ohpg-conc-label" id="conc-litres-label">на <span data-field="litres" data-precision="0"></span> л</span>
+</div>
+<div class="section-header-right ohpg-conc-fix-wrap">
+<div class="ohpg-conc-input-group" title="Фиксирует граммы А/Б на 100л. При изменении литров раствора граммы остаются постоянными.">
+<label class="ohpg-conc-input-label">А/Б:</label>
+<input class="ohpg-conc-input" id="conc-ab-volume" max="10000" min="0" step="1" type="number" value="100"/>
+<span class="ohpg-conc-unit">л</span>
+<i class="bi bi-question-circle ohpg-help-icon"></i>
+</div>
+<div class="ohpg-conc-input-group" title="Микро на 1000л: граммы пересчитываются, показывает сколько мл добавить.">
+<label class="ohpg-conc-input-label">В:</label>
+<input class="ohpg-conc-input" id="conc-micro-volume" max="10000" min="0" step="1" type="number" value="1000"/>
+<span class="ohpg-conc-unit">л</span>
+<i class="bi bi-question-circle ohpg-help-icon"></i>
+</div>
+<button class="ohpg-btn ohpg-btn-primary ohpg-conc-max-btn" id="btn-max-concentrate" title="Рассчитать максимально возможный концентрат — заполнить тару солями до предела" type="button">
+                        ⚡ Максимум
+                    </button>
+</div>
+</div>
+<div class="section-body">
+<!-- Панель максимального концентрата -->
+<div class="ohpg-max-conc-panel d-none" id="max-conc-panel">
+<div class="ohpg-max-conc-header">
+                        ⚡ Максимальный концентрат
+                        <button class="ohpg-max-close-btn" title="Закрыть" type="button">✕</button>
+</div>
+<div class="ohpg-max-conc-cards">
+<div class="ohpg-max-conc-card">
+<div class="ohpg-max-conc-card-head">
+<span class="ohpg-max-conc-card-title">🔬 Моно-растворы</span>
+<button class="ohpg-btn ohpg-btn-success ohpg-max-apply-btn" data-variant="mono" type="button">Применить</button>
+</div>
+<div class="ohpg-max-conc-card-desc">Каждая соль в своём флаконе. Ограничение — объём флакона.</div>
+<div class="ohpg-max-conc-card-stats">
+<div class="ohpg-max-conc-stat">
+<div class="ohpg-max-conc-stat-label">Макс. концентрата</div>
+<div class="ohpg-max-conc-stat-val ohpg-max-val" id="max-mono-l">—</div>
+</div>
+<div class="ohpg-max-conc-stat">
+<div class="ohpg-max-conc-stat-label">мл/л</div>
+<div class="ohpg-max-conc-stat-val ohpg-max-ml" id="max-mono-ml">—</div>
+</div>
+</div>
+<div class="ohpg-max-check-row">
+<span class="ohpg-max-check-label">Проверить при</span>
+<input class="ohpg-max-target-input" data-variant="mono" id="max-mono-target" max="100" min="1" placeholder="мл/л" step="1" type="number"/>
+<span class="ohpg-max-check-label">мл/л</span>
+</div>
+<div class="ohpg-max-breakdown d-none" id="max-mono-breakdown"></div>
+</div>
+<div class="ohpg-max-conc-card">
+<div class="ohpg-max-conc-card-head">
+<span class="ohpg-max-conc-card-title">⚗️ Сухие соли</span>
+<button class="ohpg-btn ohpg-btn-success ohpg-max-apply-btn" data-variant="dry" type="button">Применить</button>
+</div>
+<div class="ohpg-max-conc-card-desc">Расчёт максимальной концентрации по сухой массе. Соли предварительно растворяются в воде, затем вливаются в бак. Ограничение — растворимость при 20°C.</div>
+<div class="ohpg-max-conc-card-stats">
+<div class="ohpg-max-conc-stat">
+<div class="ohpg-max-conc-stat-label">Макс. концентрата</div>
+<div class="ohpg-max-conc-stat-val ohpg-max-val" id="max-dry-l">—</div>
+</div>
+<div class="ohpg-max-conc-stat">
+<div class="ohpg-max-conc-stat-label">мл/л</div>
+<div class="ohpg-max-conc-stat-val ohpg-max-ml" id="max-dry-ml">—</div>
+</div>
+</div>
+<div class="ohpg-max-check-row">
+<span class="ohpg-max-check-label">Проверить при</span>
+<input class="ohpg-max-target-input" data-variant="dry" id="max-dry-target" max="100" min="1" placeholder="мл/л" step="1" type="number"/>
+<span class="ohpg-max-check-label">мл/л</span>
+</div>
+<div class="ohpg-max-breakdown d-none" id="max-dry-breakdown"></div>
+</div>
+</div>
+<div class="ohpg-max-conc-note">А и Б всегда дозируются одинаково (мл/л одно для обоих). Показан минимум из А и Б.</div>
+</div>
+<!-- Миксер (только для авторизованных) -->
+<div class="tanks-row">
+<!-- Бак A (Нитраты) -->
+<div class="ohpg-bordered-card">
+<div class="ohpg-flex-gap-8-mb12">
+<span class="ohpg-tank-dot ohpg-tank-dot-a"></span>
+<span class="ohpg-tank-title-a">A Нитраты</span>
+</div>
+<div class="ohpg-text-lh18">
+<div class="conc-salt-item" data-action="toggleSaltDone" data-salt="cano3">
+<strong>Ca(NO₃)₂·4H₂O:</strong> <span data-field="conc_g_cano3" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_cano3" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_cano3" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="kno3">
+<strong>KNO₃:</strong> <span data-field="conc_g_kno3" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_kno3" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_kno3" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="nh4no3">
+<strong>NH₄NO₃:</strong> <span data-field="conc_g_nh4no3" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_nh4no3" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_nh4no3" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="mgno3">
+<strong>Mg(NO₃)₂·6H₂O:</strong> <span data-field="conc_g_mgno3" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_mgno3" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_mgno3" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="cacl2">
+<strong>CaCl₂·2H₂O:</strong> <span data-field="conc_g_cacl2" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_cacl2" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_cacl2" data-precision="2"></span>мл
+                                </div>
+</div>
+<!-- Итого А -->
+<div class="ohpg-mt-8" style="border-top: 1px solid #e5e7eb; padding-top: 8px;">
+<strong>Итого:</strong>
+<div class="ohpg-hint-block">
+<div>сухие: <span data-computed="totalADryGrams">0</span> г</div>
+<div>моно: <span data-computed="totalAGrams">0</span> г / <span data-computed="totalAMl">0</span> мл</div>
+</div>
+</div>
+</div>
+<div class="ohpg-tank-info-a">
+<div class="ohpg-mb-8"><strong>Тара:</strong> <input class="w-60-center" data-field="taml" data-precision="0" step="25" type="number"/>
+                                мл
+                            </div>
+<div class="ohpg-mb-4"><strong>Долить воды (моно р-ры):</strong> <span data-computed="waterA">0</span> мл
+                            </div>
+<div class="ohpg-label-hint">Для сухих солей — довести до тары</div>
+<div class="ohpg-mb-4"><strong>На 1 литр:</strong> <span data-computed="perLiterA">50.0</span> мл
+                            </div>
+<div><strong>Плотность:</strong> <span data-field="gml_cano3" data-precision="3"></span>
+                                г/мл
+                            </div>
+</div>
+</div>
+<!-- Бак B (Сульфаты+Фосфаты) -->
+<div class="ohpg-bordered-card">
+<div class="ohpg-flex-gap-8-mb12">
+<span class="ohpg-tank-dot ohpg-tank-dot-b"></span>
+<span class="ohpg-tank-title-b">Б SO₄+PO₄</span>
+</div>
+<div class="ohpg-text-lh18">
+<div class="conc-salt-item" data-action="toggleSaltDone" data-salt="mgso4">
+<strong>MgSO₄·7H₂O:</strong> <span data-field="conc_g_mgso4" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_mgso4" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_mgso4" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="kh2po4">
+<strong>KH₂PO₄:</strong> <span data-field="conc_g_kh2po4" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_kh2po4" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_kh2po4" data-precision="2"></span>мл
+                                </div>
+</div>
+<div class="conc-salt-item ohpg-mt-8" data-action="toggleSaltDone" data-salt="k2so4">
+<strong>K₂SO₄:</strong> <span data-field="conc_g_k2so4" data-precision="2"></span> г
+                                <div class="ohpg-hint-right">моно <span data-field="conc_gg_k2so4" data-precision="2"></span>г /
+                                    <span data-field="conc_ml_k2so4" data-precision="2"></span>мл
+                                </div>
+</div>
+<!-- Микро из концентрата В (скрыть/перечеркнуть если v3=0) -->
+<div class="conc-micro-summary ohpg-mt-8" data-hide-when-zero="v3">
+<strong style="color: #10b981;">+ В Микро:</strong>
+<!-- Граммы микро и мл концентрата на целевые литры Б -->
+<span><span data-computed="microGramsForB">0</span> г / <span data-computed="microMlForB">0</span> мл</span>
+</div>
+<!-- Итого Б -->
+<div class="ohpg-mt-8" style="border-top: 1px solid #e5e7eb; padding-top: 8px;">
+<strong>Итого:</strong>
+<div class="ohpg-hint-block">
+<div>сухие: <span data-computed="totalBDryGrams">0</span> г</div>
+<div>моно: <span data-computed="totalBGrams">0</span> г / <span data-computed="totalBMl">0</span> мл</div>
+</div>
+</div>
+</div>
+<div class="ohpg-tank-info-b">
+<div class="ohpg-mb-8"><strong>Тара:</strong> <input class="w-60-center" data-field="tbml" data-precision="0" step="25" type="number"/>
+                                мл
+                            </div>
+<div class="ohpg-mb-4"><strong>Долить воды (моно р-ры):</strong> <span data-computed="waterB">0</span> мл
+                            </div>
+<div class="ohpg-label-hint">Для сухих солей — довести до тары</div>
+<div class="ohpg-mb-4"><strong>На 1 литр:</strong> <span data-computed="perLiterB">50.0</span> мл
+                            </div>
+<div><strong>Плотность:</strong> <span data-computed="densityB">1.000</span> г/мл</div>
+</div>
+</div>
+<!-- Бак C (Моно микро) -->
+<div class="ohpg-bordered-card">
+<div class="ohpg-flex-gap-8-mb12" data-hide-when-zero="v3">
+<span class="ohpg-tank-dot ohpg-tank-dot-c"></span>
+<span class="ohpg-tank-title-c">В Микро</span>
+</div>
+<!-- Динамический список микроисточников -->
+<div class="ohpg-text-lh18" data-hide-when-zero="v3" id="concentrate-micro-list">
+<!-- Будет заполнено JS -->
+</div>
+<!-- Комплекс (показывается если g_micro_complex > 0) -->
+<div class="ohpg-tank-complex-hint" data-hide-when-zero="v3" id="concentrate-complex-row">
+<strong class="ohpg-text-amber">Комплекс:</strong> <span data-field="conc_g_micro_complex" data-precision="3"></span> г
+                        </div>
+<div class="ohpg-tank-info-c">
+<div class="ohpg-mb-8"><strong>Тара:</strong> <input class="w-60-center" data-field="v3" data-precision="0" step="25" type="number"/>
+                                мл
+                            </div>
+<div class="ohpg-mb-4"><strong>Долить воды (моно р-ры):</strong> <span data-computed="waterC">0</span> мл
+                            </div>
+<div class="ohpg-label-hint">Для сухих солей — довести до тары</div>
+<div class="ohpg-mb-4"><strong>На 1 литр:</strong> <span data-computed="perLiterC">50.0</span> мл
+                            </div>
+<div><strong>Плотность:</strong> <span data-computed="densityC">1.000</span> г/мл</div>
+</div>
+</div>
+</div>
+<!-- Итого концентратов -->
+<div class="ohpg-conc-totals-row">
+<!-- Строка А+Б (без микро в Б) -->
+<span data-hide-when-nonzero="v3">
+<strong>Итого А+Б:</strong>
+                        А(<span data-computed="totalConcA">0</span>г <span class="ohpg-conc-price"><span data-computed="totalConcAPriceRub">0</span>₽</span>)
+                        + Б(<span data-computed="totalConcBSalts">0</span>г <span class="ohpg-conc-price"><span data-computed="totalConcBSaltsPriceRub">0</span>₽</span>)
+                        <span class="ohpg-conc-price">= <span data-computed="totalConcMacro">0</span> г — <span data-computed="totalConcMacroPriceRub">0</span> ₽</span>
+</span>
+<!-- Строка А+Б+В (когда микро добавляется в Б) -->
+<span data-show-when-nonzero="v3" style="display:none">
+<strong>Итого А+Б+В:</strong>
+                        А(<span data-computed="totalConcA">0</span>г <span class="ohpg-conc-price"><span data-computed="totalConcAPriceRub">0</span>₽</span>)
+                        + Б(<span data-computed="totalConcBSalts">0</span>г <span class="ohpg-conc-price"><span data-computed="totalConcBSaltsPriceRub">0</span>₽</span>)
+                        + В(<span data-computed="totalConcMicro">0</span>г <span class="ohpg-conc-price"><span data-computed="totalConcMicroBPriceRub">0</span>₽</span>)
+                        <span class="ohpg-conc-price">= <span data-computed="totalConcMacroPriceRub">0</span> ₽</span>
+</span>
+<!-- Микро В — полный концентрат на тару -->
+<span><strong>Микро В (полный):</strong> <span data-computed="totalConcMicroFull">0</span> г <span class="ohpg-conc-price">— <span data-computed="totalConcMicroPriceRub">0</span> ₽</span></span>
+</div>
+<!-- ========== КИСЛОТЫ ДЛЯ РАСТВОРА ========== -->
+<div class="ohpg-acids-section" id="acids-summary">
+<div class="ohpg-acids-title">
+                        Кислоты на <span data-field="litres" data-precision="0"></span> л раствора:
+                    </div>
+<div class="ohpg-acids-row">
+<div class="d-none" id="acid-hno3-summary">
+<strong class="ohpg-text-amber">HNO₃:</strong>
+<span data-field="hno3_grams" data-precision="2"></span> г
+                            <span class="ohpg-text-muted">(<span id="acid-hno3-ml">0</span> мл)</span>
+</div>
+<div class="d-none" id="acid-h3po4-summary">
+<strong class="ohpg-link-blue">H₃PO₄:</strong>
+<span data-field="h3po4_grams" data-precision="2"></span> г
+                            <span class="ohpg-text-muted">(<span id="acid-h3po4-ml">0</span> мл)</span>
+</div>
+<div class="d-none" id="acid-h2so4-summary">
+<strong class="ohpg-acid-label">H₂SO₄:</strong>
+<span data-field="h2so4_grams" data-precision="2"></span> г
+                            <span class="ohpg-text-muted">(<span id="acid-h2so4-ml">0</span> мл)</span>
+</div>
+</div>
+</div>
+</div><!-- /section-body conc -->
+</div><!-- /section-card conc -->
+<!-- ========== КОРРЕКТОР РАСТВОРА ========== -->
+<div class="section-card ohpg-corrector-card">
+<div class="section-header ohpg-corrector-header">
+<div class="section-header-left">
+<i class="bi bi-sliders ohpg-corrector-icon"></i>
+<h2 class="ohpg-corrector-title">Корректор раствора</h2>
+</div>
+</div>
+<div class="section-body">
+<div class="ohpg-corrector-body">
+<table class="ohpg-corrector-table">
+<thead>
+<tr class="ohpg-corrector-th-row">
+<th class="ohpg-corrector-th">Эл.</th>
+<th class="ohpg-cell-p10-center">
+                                Текущий
+                                <button class="ohpg-btn-small-gray" id="fill-current" title="Заполнить из профиля" type="button">↓
+                                </button>
+<button class="ohpg-btn-small-blue" id="apply-current" title="Взять в профиль" type="button">↑
+                                </button>
+</th>
+<th class="ohpg-cell-p10-center">
+                                Целевой
+                                <button class="ohpg-btn-small-gray" id="fill-target" title="Заполнить из профиля" type="button">↓
+                                </button>
+<button class="ohpg-btn-small-blue" id="apply-target" title="Взять в профиль" type="button">↑
+                                </button>
+</th>
+<th class="ohpg-cell-p10-center">
+                                Корр.
+                                <button class="ohpg-corrector-btn" id="apply-corrector" title="Взять в профиль" type="button">
+                                    ↑
+                                </button>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-n">N</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="n_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="n_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="n_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-p">P</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="p_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="p_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="p_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-k">K</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="k_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="k_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="k_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-ca">Ca</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="ca_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="ca_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="ca_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-mg">Mg</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="mg_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="mg_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="mg_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-s">S</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="s_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="s_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="s_k">0</span></td>
+</tr>
+<tr class="ohpg-row-border">
+<td class="ohpg-corrector-td-ec">EC</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="ec_1" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="ec_2" data-precision="2" step="0.01" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="ec_k">0</span></td>
+</tr>
+<tr>
+<td class="ohpg-corrector-td-litres">Литраж</td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="v_1" data-precision="1" step="0.1" type="number"/></td>
+<td class="ohpg-cell-p10-center"><input class="ohpg-input-80" data-field="v_2" data-precision="1" step="0.1" type="number"/></td>
+<td class="ohpg-cell-p10-center"><span class="ohpg-corrector-val" data-field="v_k">0</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><!-- /section-body corrector -->
+</div><!-- /section-card corrector -->
+</div><!-- /calculator-app -->
+<!-- Инструменты разработчика (только для staff) -->
+<!-- Скрипты -->
+<script>
+        // CONFIG для внешнего ohpg-app.js
+        window.OHPG_CONFIG = {
+            profileId: null,
+            bundleUrl: './static/calc/v2/dist/ohpg-bundle.js?v=28f8a3d',
+            twaModuleUrl: null,
+            lang: 'ru',
+            isAuthenticated: false,
+            isJournalPublic: false,
+            isJournalModerated: false,
+            twaMode: false,
+            twaBot: '',
+            translations: {
+                copied: 'Скопировано',
+                pin_column: 'Закрепить столбец',
+                unpin_column: 'Открепить столбец',
+                compact_mode: 'Компактный режим',
+                expand_column: 'Развернуть столбец'
+            }
+        };
+
+        // Legacy переменные (для совместимости)
+        window.__PROFILE_ID__ = window.OHPG_CONFIG.profileId;
+        window.__DEMO_MODE__ = true;
+        window.__TEST_MODE__ = false;
+
+        // TWA mode detection
+        const urlTwa = new URLSearchParams(window.location.search).get('twa') === '1';
+        window.__TWA_MODE__ = window.OHPG_CONFIG.twaMode || !!(window.Telegram?.WebApp?.initData) || urlTwa;
+        window.OHPG_CONFIG.twaMode = window.__TWA_MODE__;
+        window.__TWA_BOT__ = window.OHPG_CONFIG.twaBot;
+
+        if (window.__TWA_MODE__) {
+            document.body.classList.add('twa-mode');
+        }
+
+        // Сохраняем hash до загрузки скриптов
+        window.__INITIAL_HASH__ = window.location.hash;
+    </script>
+<!-- LZString для сжатия share ссылок -->
+<script src="./static/calc/v2/js/lz-string.min.js"></script>
+<script src="./static/calc/js/ratioColors.js?v=20260308"></script>
+<!-- OHPG Application (via dynamic loader) -->
+<script src="./static/calc/v2/js/loader.js?v=28f8a3d"></script>
+<!--
+    INLINE SCRIPT УДАЛЁН - код перенесён в ohpg-app.js
+    Старый код был здесь (600+ строк), теперь загружается из внешнего файла выше
+    -->
+<!-- Модалка сброса профиля -->
+<div class="modal-overlay" id="reset-modal">
+<div class="modal-box ohpg-max-w-500">
+<div class="modal-header">
+<h3><i class="bi bi-arrow-counterclockwise me-2"></i>Сбросить профиль</h3>
+<button class="modal-close" data-action="closeResetModal">×</button>
+</div>
+<div class="modal-body ohpg-modal-body-padded">
+<!-- Сброс на серверное состояние -->
+<div class="ohpg-mb-16">
+<button class="ohpg-reset-btn-server" data-action="resetToServerState">
+<i class="bi bi-cloud-download"></i>
+<span>Загрузить последнее сохранение с сервера</span>
+</button>
+</div>
+<hr class="ohpg-hr"/>
+<!-- Быстрый сброс отдельных групп -->
+<div class="ohpg-mb-16">
+<div class="ohpg-reset-group-label ohpg-text-muted-subtle ohpg-mb-8">Сбросить на значения по умолчанию:</div>
+<div class="ohpg-reset-group-btns">
+<button class="ohpg-reset-btn-partial" data-action="resetMacroPPM">
+<i class="bi bi-bar-chart"></i>
+<span>PPM элементов — дефолт</span>
+</button>
+<button class="ohpg-reset-btn-partial" data-action="resetSaltPercents">
+<i class="bi bi-percent"></i>
+<span>% состав солей</span>
+</button>
+<button class="ohpg-reset-btn-danger" data-action="resetAllToDefaults">
+<i class="bi bi-arrow-counterclockwise"></i>
+<span>Сбросить всё</span>
+</button>
+</div>
+</div>
+<hr class="ohpg-hr"/>
+<!-- Из журнала -->
+<div>
+<div class="ohpg-journal-header">
+<span class="ohpg-journal-title">Загрузить из журнала</span>
+<span class="ohpg-journal-count" id="reset-journal-count">0 записей</span>
+</div>
+<input class="ohpg-journal-search" data-action="filterResetJournalEntries" id="reset-journal-search" placeholder="Поиск по записям..." type="text"/>
+<div class="ohpg-journal-list" id="reset-journal-list">
+<div class="ohpg-empty-muted">
+                            Нет записей со снимком профиля
+                        </div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Модалка инструкций -->
+<div class="modal-overlay" id="instructions-modal">
+<div class="modal-box">
+<div class="modal-header">
+<h3>Инструкции</h3>
+<button class="modal-close">×</button>
+</div>
+<div class="modal-body">
+<!-- Навигация по разделам -->
+<div class="example-tabs mb-4" style="flex-wrap:wrap;gap:6px;">
+<button class="example-tab active" data-help-section="quickstart">Старт</button>
+<button class="example-tab" data-help-section="elements">Элементы</button>
+<button class="example-tab" data-help-section="salts">Соли</button>
+<button class="example-tab" data-help-section="water">Вода/кислоты</button>
+<button class="example-tab" data-help-section="micro">Микро</button>
+<button class="example-tab" data-help-section="params">Панель</button>
+<button class="example-tab" data-help-section="concentrates">Концентраты</button>
+<button class="example-tab" data-help-section="tools">Инструменты</button>
+<button class="example-tab" data-help-section="algorithm">Алгоритм</button>
+</div>
+<!-- ========= БЫСТРЫЙ СТАРТ ========= -->
+<div data-help-pane="quickstart">
+<h4>Быстрый старт — 5 шагов</h4>
+<div class="tip mb-3">
+<div class="tip-title">Главный принцип: всё считается на 1 литр</div>
+<p class="mb-0">Таблица солей показывает граммы на 1 литр готового раствора (столбец «г/л»). Чтобы приготовить бак или концентрат — используйте раздел «Концентраты»: он умножит г/л на нужный объём и выдаст итоговые граммы.</p>
+</div>
+<ol>
+<li><strong>Выберите профиль</strong> — нажмите кнопку «Профили» (⚡) и выберите готовый профиль: Гидро, Кокос, Минвата, Буст, Классика, Культуры или Сообщество (рецепты других гроверов)</li>
+<li><strong>Задайте EC раствора</strong> — введите нужный EC; таблица солей показывает граммы на 1 литр готового раствора</li>
+<li><strong>Введите % с упаковок солей</strong> — в таблице «Соли» выберите марку из выпадающего списка или введите проценты вручную</li>
+<li><strong>Укажите объём в Концентратах</strong> — прокрутите страницу до раздела «Концентраты», задайте объём А/Б (единое поле для концентратов А и Б) и отдельно В (микро-концентрат)</li>
+<li><strong>Взвесьте и приготовьте</strong> — столбец «г/л» — расход на литр; раздел «Концентраты» — итоговые граммы на весь ваш объём</li>
+</ol>
+<div class="tip mt-3">
+<div class="tip-title">Хочу пошаговое обучение?</div>
+<p class="mb-0">Нажмите кнопку 🎓 на панели инструментов — запустится интерактивный тур по всем функциям калькулятора.</p>
+</div>
+</div><!-- /quickstart -->
+<!-- ========= ЭЛЕМЕНТЫ ========= -->
+<div class="d-none" data-help-pane="elements">
+<h4>Соотношения элементов — подробно</h4>
+<p>Соотношения показывают баланс между элементами. Это РЕКОМЕНДУЕМЫЕ диапазоны, которые зависят от:</p>
+<ul>
+<li>Субстрата (кокос, керамзит/DWC, минвата)</li>
+<li>Фазы роста (вегетация, цветение)</li>
+<li>Культуры (томаты, огурцы, зелень)</li>
+</ul>
+<table class="table table-sm table-bordered mt-3">
+<thead class="table-light">
+<tr>
+<th>Соотношение</th>
+<th>Гидро/Керамзит</th>
+<th>Кокос</th>
+<th>Что означает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>K:N</strong></td>
+<td>0.7–1.2</td>
+<td>0.7–1.2</td>
+<td>Вегетация 0.7-0.9, цветение 1.0-1.2</td>
+</tr>
+<tr>
+<td><strong>K:Ca</strong></td>
+<td>0.8–1.2</td>
+<td>0.6–0.9</td>
+<td>Кокос требует больше Ca → соотношение ниже</td>
+</tr>
+<tr>
+<td><strong>K:Mg</strong></td>
+<td>3.0–4.0</td>
+<td>2.5–3.5</td>
+<td>Высокое K блокирует Mg (антагонизм)</td>
+</tr>
+<tr>
+<td><strong>Ca:Mg</strong></td>
+<td>3.0–4.0</td>
+<td>2.5–3.5</td>
+<td>Кокос буферит Ca, нужен запас</td>
+</tr>
+</tbody>
+</table>
+<h5 class="mt-3">Примеры профилей</h5>
+<!-- Переключатель субстрата -->
+<div class="example-tabs mb-2">
+<span class="example-tabs-label">Субстрат:</span>
+<button class="example-tab active" data-substrate="hydro">Гидро/Керамзит</button>
+<button class="example-tab" data-substrate="coco">Кокос</button>
+<button class="example-tab" data-substrate="rockwool">Минвата</button>
+</div>
+<!-- Переключатель фазы -->
+<div class="example-tabs mb-3">
+<span class="example-tabs-label">Фаза:</span>
+<button class="example-tab active" data-phase="start">Старт</button>
+<button class="example-tab" data-phase="veg">Вега</button>
+<button class="example-tab" data-phase="bloom">Цвет</button>
+<button class="example-tab" data-phase="fruit">Плод</button>
+<button class="example-tab" data-phase="universal">Универсал</button>
+</div>
+<!-- Карточка примера -->
+<div class="example-card" id="example-profile-card">
+<div class="example-values">
+<span class="example-ec">EC <strong id="ex-ec">1.2-1.6</strong></span>
+<span>N <strong id="ex-n">100</strong></span>
+<span>P <strong id="ex-p">30</strong></span>
+<span>K <strong id="ex-k">150</strong></span>
+<span>Ca <strong id="ex-ca">100</strong></span>
+<span>Mg <strong id="ex-mg">30</strong></span>
+<span>S <strong id="ex-s">50</strong></span>
+</div>
+<div class="example-ratios text-muted small mt-2">
+                        K:N=<strong id="ex-kn">1.5</strong>  
+                        K:Ca=<strong id="ex-kca">1.5</strong>  
+                        K:Mg=<strong id="ex-kmg">5.0</strong>  
+                        Ca:Mg=<strong id="ex-camg">3.3</strong>
+</div>
+<div class="example-note mt-2 small text-info" id="ex-note"></div>
+</div>
+<script>
+                (function() {
+                    // Данные профилей: [EC, N, P, K, Ca, Mg, S, note]
+                    const profiles = {
+                        hydro: {
+                            start:     ['1.2–1.6', 100, 30, 150, 100, 30, 50, ''],
+                            veg:       ['1.6–2.0', 150, 30, 180, 140, 40, 60, ''],
+                            bloom:     ['1.8–2.2', 120, 35, 220, 150, 45, 70, ''],
+                            fruit:     ['2.0–2.5', 100, 40, 280, 170, 55, 90, 'Много K для плодов'],
+                            universal: ['1.6–2.0', 130, 35, 200, 145, 45, 65, 'Сбалансированный']
+                        },
+                        coco: {
+                            start:     ['1.4–1.8', 110, 35, 160, 130, 40, 55, '+Ca/Mg для ККО'],
+                            veg:       ['1.8–2.2', 160, 35, 180, 175, 55, 70, '+20-30% Ca/Mg'],
+                            bloom:     ['2.0–2.4', 130, 40, 230, 190, 65, 85, 'Больше Ca при высоком K'],
+                            fruit:     ['2.2–2.8', 110, 45, 300, 210, 75, 100, 'Много Ca для плодов'],
+                            universal: ['1.8–2.2', 140, 38, 210, 180, 60, 75, 'Кокос универсал']
+                        },
+                        rockwool: {
+                            start:     ['1.2–1.6', 100, 30, 150, 110, 32, 50, 'Промойте новую вату pH 5.5'],
+                            veg:       ['1.6–2.0', 150, 30, 185, 145, 42, 60, 'Контроль EC дренажа'],
+                            bloom:     ['1.8–2.2', 120, 35, 225, 155, 48, 70, ''],
+                            fruit:     ['2.0–2.5', 100, 40, 280, 175, 58, 90, ''],
+                            universal: ['1.6–2.0', 130, 34, 200, 148, 45, 65, 'Близок к гидропонике']
+                        }
+                    };
+
+                    let currentSubstrate = 'hydro';
+                    let currentPhase = 'start';
+
+                    function updateExample() {
+                        const p = profiles[currentSubstrate][currentPhase];
+                        document.getElementById('ex-ec').textContent = p[0];
+                        document.getElementById('ex-n').textContent = p[1];
+                        document.getElementById('ex-p').textContent = p[2];
+                        document.getElementById('ex-k').textContent = p[3];
+                        document.getElementById('ex-ca').textContent = p[4];
+                        document.getElementById('ex-mg').textContent = p[5];
+                        document.getElementById('ex-s').textContent = p[6];
+
+                        // Соотношения
+                        const kn = (p[3] / p[1]).toFixed(2);
+                        const kca = (p[3] / p[4]).toFixed(2);
+                        const kmg = (p[3] / p[5]).toFixed(1);
+                        const camg = (p[4] / p[5]).toFixed(1);
+                        document.getElementById('ex-kn').textContent = kn;
+                        document.getElementById('ex-kca').textContent = kca;
+                        document.getElementById('ex-kmg').textContent = kmg;
+                        document.getElementById('ex-camg').textContent = camg;
+
+                        document.getElementById('ex-note').textContent = p[7] || '';
+                    }
+
+                    document.querySelectorAll('.example-tab[data-substrate]').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.example-tab[data-substrate]').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            currentSubstrate = btn.dataset.substrate;
+                            updateExample();
+                        });
+                    });
+
+                    document.querySelectorAll('.example-tab[data-phase]').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.example-tab[data-phase]').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            currentPhase = btn.dataset.phase;
+                            updateExample();
+                        });
+                    });
+
+                    updateExample();
+                })();
+                </script>
+<div class="tip mt-3">
+<div class="tip-title">Почему кокос требует больше Ca/Mg?</div>
+<p class="mb-0">Кокосовое волокно имеет катионообменную ёмкость (ККО). Оно «забирает» Ca, Mg, K из раствора. Поэтому в профиле для кокоса Ca и Mg на 20-30% выше, чем для гидропоники.</p>
+</div>
+<div class="tip mt-3">
+<div class="tip-title">Особенности минваты (роквул)</div>
+<p class="mb-0">Минвата — инертный субстрат с очень низкой ККО. Новая минвата имеет высокий pH (7-8), требует промывки раствором с pH 5.5. Может накапливать соли при плохом дренаже — контролируйте EC дренажа. Профиль близок к гидропонике, но чуть выше Ca для буферизации высокого pH новой ваты.</p>
+</div>
+<div class="tip mt-3">
+<div class="tip-title">Другие субстраты</div>
+<ul class="mb-0" style="padding-left: 20px;">
+<li><strong>Керамзит/LECA</strong> — инертный, крупная фракция, отличный дренаж. Профиль как для гидропоники.</li>
+<li><strong>Перлит</strong> — инертный, лёгкий, хороший дренаж. Часто смешивают с другими субстратами.</li>
+<li><strong>Вермикулит</strong> — удерживает воду и имеет ККО. Добавьте 10-15% Ca/Mg как для кокоса.</li>
+<li><strong>Торф</strong> — имеет ККО и кислый pH. Требует известкования и повышенного Ca/Mg.</li>
+<li><strong>DWC/NFT/Аэропоника</strong> — чистая гидропоника, стандартный профиль.</li>
+</ul>
+</div>
+</div><!-- /elements -->
+<!-- ========= СОЛИ ========= -->
+<div class="d-none" data-help-pane="salts">
+<h4>Таблица солей</h4>
+<p>Для каждой соли можно ввести процентный состав вручную или выбрать из списка готовых марок (Фертика, Яра, Master и др.).</p>
+<h5 class="mt-3">Граммы на литр (г/л)</h5>
+<p>Столбец «г/л» показывает сколько граммов соли нужно на 1 литр готового раствора. Это базовая единица всех расчётов.</p>
+<div class="tip">
+<div class="tip-title">Как перейти к нужному объёму?</div>
+<p class="mb-0">Раздел «Концентраты» (внизу страницы) берёт граммы из г/л и умножает на объём тары. Задайте 10 л — получите граммы на 10 л. Задайте 100 л — получите граммы на 100 л. Сама таблица солей всегда в г/л.</p>
+</div>
+<div class="tip">
+<div class="tip-title">Единицы мг/г — автопереключение</div>
+<p class="mb-1">Малые количества (&lt; 1 г/л) отображаются автоматически в миллиграммах (мг), чтобы избежать ошибок при взвешивании:</p>
+<ul class="mb-0">
+<li>0.500 г/л → показывается как «500 мг»</li>
+<li>При вводе в мг-режиме стрелки спиннера шагают по 1 мг</li>
+<li>При переходе через 1г — автоматически переключается обратно в г (1.00 г)</li>
+</ul>
+</div>
+<h5 class="mt-3">Ввод процентов с упаковки</h5>
+<p>На упаковках указывают N, CaO, K₂O, MgO. В калькуляторе нужны Ca, NO₃, NH₄ и т.д. Нажмите «?» в шапке столбца «%» — там подробные формулы пересчёта.</p>
+<div class="tip">
+<div class="tip-title">Формулы: оксид → элемент</div>
+<p class="mb-1">Ca = CaO ÷ 1.4  |  K = K₂O ÷ 1.2  |  Mg = MgO ÷ 1.66</p>
+<p class="mb-0">N = NO₃ + NH₄</p>
+</div>
+<h5 class="mt-3">Растворимость</h5>
+<p>При вводе г/л в поле соли появляется подсказка с максимальной растворимостью при 20°C. Если значение низкое — рядом появится предупреждение ⚠️.</p>
+<h5 class="mt-3">Соотношения (K:N, K:Ca и др.)</h5>
+<p>Рассчитываются автоматически из введённых значений элементов. Цветовая индикация:</p>
+<ul>
+<li><span style="color:#059669">■</span> Зелёный — в норме для выбранного субстрата</li>
+<li><span style="color:#d97706">■</span> Жёлтый — допустимое отклонение</li>
+<li><span style="color:#dc2626">■</span> Красный — выход за рекомендованный диапазон</li>
+</ul>
+</div><!-- /salts -->
+<!-- ========= ПАНЕЛЬ ПАРАМЕТРОВ ========= -->
+<div class="d-none" data-help-pane="params">
+<h4>Панель параметров (sticky)</h4>
+<p>При прокрутке страницы вниз строка параметров (EC, PPM, ECion, pHcalc, π) автоматически фиксируется в верхней части экрана.</p>
+<p>PPM — суммарная концентрация макроэлементов в мг/л, рассчитывается автоматически из введённых значений.</p>
+<h5 class="mt-3">Осмотическое давление (П)</h5>
+<p>π ≈ 0.36 × EC. Показывает физическое давление раствора — чем выше, тем тяжелее корню поглощать воду. Нажмите ⓘ рядом с «П» — откроется таблица норм для разных культур.</p>
+<table class="table table-sm table-bordered mt-2">
+<thead><tr><th>EC</th><th>π (бар)</th><th>Культура</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>0.5–1.0</td><td>0.2–0.4</td><td>Рассада, клубника</td><td style="color:#059669">↓ Низкое</td></tr>
+<tr><td>1.5–2.0</td><td>0.5–0.7</td><td>Зелень, огурец</td><td style="color:#059669">✓ Норма</td></tr>
+<tr><td>2.0–2.5</td><td>0.7–0.9</td><td>Томат, перец, базилик</td><td style="color:#059669">✓ Норма</td></tr>
+<tr><td>2.5–3.5</td><td>0.9–1.3</td><td>Томат генеративный, дыня</td><td style="color:#d97706">○ Допустимо</td></tr>
+<tr><td>3.5–5.0</td><td>1.3–1.8</td><td>Роза, томат стресс</td><td style="color:#dc2626">⚠ Стресс</td></tr>
+<tr><td>5.0–7.0</td><td>1.8–2.5</td><td>Устойчивые к соли</td><td style="color:#dc2626">⚠⚠ Сильный стресс</td></tr>
+<tr><td>&gt;8.0</td><td>&gt;2.9</td><td>Любые</td><td style="color:#dc2626">✗ Критично</td></tr>
+</tbody>
+</table>
+<h5 class="mt-3">EC<sub>ion</sub></h5>
+<p>Расчётный EC по ионному составу (метод Дебая–Хюккеля). Если ECion ≈ EC — рецепт согласован. Большое расхождение означает, что состав не балансируется при заданном EC.</p>
+<h5 class="mt-3">pH<sub>calc</sub></h5>
+<p>Оценочный pH раствора по формуле: pH = 6.5 − 2.0 × (NH₄/N) − 0.4 × кислоты. Точность ±0.3–0.5 pH. Только для ориентира — всегда проверяйте pH-метром!</p>
+<h5 class="mt-3">Кнопка сохранения (дискетка 💾)</h5>
+<p>Показывает состояние несохранённых изменений:</p>
+<ul>
+<li><span style="color:#059669">■</span> <strong>Зелёная</strong> — всё сохранено</li>
+<li><span style="color:#dc2626">■</span> <strong>Красная + счётчик</strong> — есть несохранённые изменения (число = количество изменённых полей)</li>
+</ul>
+<div class="tip">
+<div class="tip-title">Совет</div>
+<p class="mb-0">Кнопка дискетки видна как в sticky-панели при прокрутке, так и в обычном положении. При нажатии — сохраняет профиль на сервер.</p>
+</div>
+</div><!-- /params -->
+<!-- ========= КОНЦЕНТРАТЫ ========= -->
+<div class="d-none" data-help-pane="concentrates">
+<h4>Концентраты А / Б / Микро</h4>
+<div class="tip">
+<div class="tip-title">⚠️ Почему А и Б раздельно?</div>
+<p class="mb-0">Ca²⁺ (концентрат А) и SO₄²⁻/PO₄³⁻ (концентрат Б) образуют нерастворимый осадок при смешивании в концентрированном виде. В рабочем растворе (разбавление 1:100+) они совместимы.</p>
+</div>
+<h5 class="mt-3">Как пользоваться разделом</h5>
+<ol>
+<li>В шапке раздела задайте два поля: «А/Б» — единый объём для концентратов А и Б; «В» — объём микро-концентрата (по умолчанию 100 л и 1000 л)</li>
+<li>Калькулятор покажет итоговые граммы каждой соли для указанного объёма</li>
+<li>Если используете жидкие микро — введите объём бутылки и г/л → получите мл</li>
+<li>Кнопка «Инструкция» (?) показывает пошаговый алгоритм приготовления</li>
+</ol>
+<h5 class="mt-3">Состав концентратов</h5>
+<table class="table table-sm table-bordered">
+<thead><tr><th>Концентрат</th><th>Что входит</th></tr></thead>
+<tbody>
+<tr><td><strong>А</strong></td><td>Ca(NO₃)₂, NH₄NO₃, Mg(NO₃)₂, KNO₃, CaCl₂</td></tr>
+<tr><td><strong>Б</strong></td><td>KH₂PO₄, K₂SO₄, MgSO₄, кислоты (HNO₃, H₂SO₄, H₃PO₄)</td></tr>
+<tr><td><strong>Микро</strong></td><td>Комплекс микроэлементов: Fe, Mn, Zn, Cu, Mo, B</td></tr>
+</tbody>
+</table>
+<h5 class="mt-3">Кнопка ⚡ Максимум</h5>
+<p>В шапке раздела «Концентраты» есть кнопка «Максимум» — рассчитывает максимально возможный концентрат: сколько грамм соли можно растворить в тару до предела растворимости. Полезно для оптимизации хранения.</p>
+<h5 class="mt-3">Советы по приготовлению</h5>
+<ul>
+<li>Тёплая вода (+30–40°C) — соли растворяются быстрее</li>
+<li>Растворяйте по одной соли; следующую добавляйте только после растворения предыдущей</li>
+<li>Подписывайте бутылки (A/B, дата, плотность), храните в темноте при +5…+25°C</li>
+<li>СИЗ: перчатки, очки; не вдыхать пыль</li>
+<li>Для расчёта плотности: взвесьте 1 л готового концентрата — получите г/мл</li>
+</ul>
+</div><!-- /concentrates -->
+<!-- ========= ВОДА / КИСЛОТЫ ========= -->
+<div class="d-none" data-help-pane="water">
+<h4>Вода и кислоты</h4>
+<p>Раздел «Вода / Кислоты» учитывает минеральный состав водопроводной воды и добавление кислот для снижения pH. Калькулятор автоматически вычтет элементы воды из целевых значений профиля.</p>
+<h5 class="mt-3">Вкладка «Вода»</h5>
+<p>Введите содержание элементов в вашей воде (Ca, Mg, K, S, Na, Cl, HCO₃ и др.). Данные берутся из анализа воды — обычно указаны в мг/л или ppm. Можно вводить как % (столбец оксидов), так и ppm.</p>
+<div class="tip">
+<div class="tip-title">Зачем учитывать воду?</div>
+<p class="mb-0">Жёсткая вода содержит Ca и Mg — без учёта вы получите избыток этих элементов в растворе. Высокий HCO₃ (карбонатная жёсткость) буферирует pH и требует нейтрализации кислотой.</p>
+</div>
+<h5 class="mt-3">Вкладка «Кислоты»</h5>
+<p>Для снижения pH раствора можно добавить одну из кислот:</p>
+<table class="table table-sm table-bordered mt-2">
+<thead><tr><th>Кислота</th><th>Эффект</th><th>Особенность</th></tr></thead>
+<tbody>
+<tr><td><strong>HNO₃</strong></td><td>↓ pH</td><td>Добавляет N — учитывайте в балансе</td></tr>
+<tr><td><strong>H₃PO₄</strong></td><td>↓ pH</td><td>Добавляет P — учитывайте в балансе</td></tr>
+<tr><td><strong>H₂SO₄</strong></td><td>↓ pH, ↓ HCO₃</td><td>Добавляет S, нейтрализует карбонаты</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<div class="tip-title">Добавление кислоты влияет на ECion и PHcalc</div>
+<p class="mb-0">При добавлении кислоты пересчитывается расчётный EC и pH — смотрите в sticky-панели.</p>
+</div>
+</div><!-- /water -->
+<!-- ========= МИКРОЭЛЕМЕНТЫ ========= -->
+<div class="d-none" data-help-pane="micro">
+<h4>Микроэлементы</h4>
+<p>Раздел «Микро» позволяет задать дозировки микроэлементов: Fe, Mn, Zn, Cu, Mo, B, Co, Si. По умолчанию значения отображаются в ppb (µg/л = мкг/л). Кнопкой рядом с заголовком «Микроэлементы» переключайте единицы: ppb → ppm → µмоль.</p>
+<h5 class="mt-3">Нормы микроэлементов</h5>
+<p class="small text-muted mb-1">В таблице: мг/л (= ppm). В режиме ppb (по умолчанию) умножьте на 1000 — например Fe 1–3 мг/л = 1000–3000 ppb.</p>
+<table class="table table-sm table-bordered">
+<thead><tr><th>Элемент</th><th>Норма</th><th>Роль</th></tr></thead>
+<tbody>
+<tr><td><strong>Fe</strong></td><td>1.0–3.0</td><td>Хлорофилл, дыхание</td></tr>
+<tr><td><strong>Mn</strong></td><td>0.5–1.0</td><td>Фотосинтез, ферменты</td></tr>
+<tr><td><strong>Zn</strong></td><td>0.1–0.5</td><td>Ауксины, делению клеток</td></tr>
+<tr><td><strong>Cu</strong></td><td>0.05–0.15</td><td>Окислительные ферменты</td></tr>
+<tr><td><strong>Mo</strong></td><td>0.05–0.1</td><td>Усвоение нитратов</td></tr>
+<tr><td><strong>B</strong></td><td>0.2–0.5</td><td>Деление клеток, цветение</td></tr>
+<tr><td><strong>Co</strong></td><td>0.01–0.05</td><td>Фиксация азота, витамин B12 у растений</td></tr>
+<tr><td><strong>Si</strong></td><td>50–150</td><td>Укрепление клеточных стенок</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<div class="tip-title">Антагонизм микроэлементов</div>
+<p class="mb-0">Fe и Mn конкурируют — избыток одного блокирует другой. Избыток Cu угнетает Fe и Mn. Высокий P блокирует Zn и Fe. Нажмите кнопку «Совместимость» (🛡) на панели инструментов для полной таблицы.</p>
+</div>
+<h5 class="mt-3">Три режима расчёта микро</h5>
+<ul>
+<li><strong>Соли (хелаты)</strong> — каждый элемент задаётся отдельной солью: Fe-EDTA 13%, MnSO₄, H₃BO₃ и т.д. В таблице — тип соли, % содержания, вес/л. Строка «Состав» показывает % каждого элемента в сухой смеси удобрений (как на этикетке).</li>
+<li><strong>Комплекс</strong> — один готовый микро-препарат (флакон): вводите граммы и % каждого элемента в препарате. Расчёт на объём концентрата.</li>
+<li><strong>Соли + Комплекс</strong> — комбинированный режим: часть микро — из отдельных солей, часть — из готового комплекса. Строка «Состав» показывает три строки: «Соли», «Комплекс» и «Итого».</li>
+</ul>
+<h5 class="mt-3">Сухое моно микро (режим «Соли»)</h5>
+<p>Для каждого элемента выберите тип соли из выпадающего списка (Fe-EDTA, Fe-DTPA, MnSO₄, H₃BO₃ и др.) и при необходимости скорректируйте % содержания элемента. Калькулятор рассчитает граммы соли на литр рабочего раствора.</p>
+<h5 class="mt-3">Жидкое микро (режим «Комплекс»)</h5>
+<p>Введите суммарные граммы препарата на литр и % содержания каждого элемента в нём. Раздел «Концентрат В» в секции «Концентраты» покажет сколько граммов или мл нужно на ваш объём.</p>
+</div><!-- /micro -->
+<!-- ========= ИНСТРУМЕНТЫ ========= -->
+<div class="d-none" data-help-pane="tools">
+<h4>Инструменты</h4>
+<h5>Корректор раствора</h5>
+<p>Раздел «Корректор» находится под концентратами. Позволяет скорректировать уже готовый раствор без его слива:</p>
+<ol>
+<li>Введите текущий состав раствора (столбец «Текущий») или нажмите ↓ у заголовка «Текущий» — заполнит из профиля</li>
+<li>Введите желаемый состав (столбец «Целевой»), или нажмите ↓ у заголовка «Целевой» — заполнит из профиля</li>
+<li>Калькулятор покажет в столбце «Корр.» сколько нужно добавить (+ добавить / − избыток)</li>
+<li>У каждого столбца есть кнопка ↑ «Взять в профиль»: ↑ у «Корр.» — применить итог коррекции как новый профиль; ↑ у «Текущий» или «Целевой» — применить значения этого столбца напрямую</li>
+</ol>
+<h5 class="mt-4">Миксер (автодозатор)</h5>
+<p>Раздел «Миксер» появляется если у вас подключено IoT-устройство (ESP32 с помпами). Позволяет:</p>
+<ul>
+<li>Выбрать объём замеса и задать точность</li>
+<li>Назначить каждой соли помпу (p1–p8) через кнопку «Помпы»</li>
+<li>Запустить автоматическое дозирование концентратов</li>
+<li>Следить за статусом и прогрессом в реальном времени</li>
+</ul>
+<h5 class="mt-4">Журнал</h5>
+<p>Журнал доступен в настройках профиля (кнопка ⚙ на тулбаре — иконка слайдеров). Позволяет вести историю замесов:</p>
+<ul>
+<li>Запись pH, EC, температуры с отметкой времени</li>
+<li>Прикрепление фото и комментария</li>
+<li>Снимок профиля в момент записи (чекбокс «+ профиль»)</li>
+<li>Фильтрация по типу события и устройству</li>
+<li>Публикация журнала для сообщества (если разрешено)</li>
+</ul>
+<h5 class="mt-4">Строка обмена</h5>
+<p>«Строка обмена» находится в блоке NPK над таблицей солей. Показывает полный ионный состав в одну строку — макро и микро ppm: NO3= NH4= P= K= Ca= Mg= S= Fe= Mn= B=... ppm. Кнопка 📋 рядом со строкой копирует её в буфер обмена. Удобно для общения на форумах и сравнения рецептов.</p>
+<h5 class="mt-4">Печать с инструкцией</h5>
+<p>Кнопка 🖨️ на тулбаре — формирует печатный вариант профиля: таблица солей, граммы, концентраты и алгоритм приготовления на одном листе.</p>
+<h5 class="mt-4">Совместимость элементов</h5>
+<p>Кнопка 🛡 на тулбаре — таблица антагонизмов и синергий. Полезно при нехватке микро: высокий P блокирует Zn и Fe, избыток K мешает Ca и Mg.</p>
+<h5 class="mt-4">Пресеты сообщества</h5>
+<p>В модальном окне профилей (⚡) есть вкладка «Сообщество» — готовые рецепты других growerов с фото и описанием. Нажмите «Применить» — профиль загрузится в калькулятор.</p>
+<h5 class="mt-4">Сброс профиля</h5>
+<p>Кнопка ↺ на тулбаре открывает меню сброса с пятью вариантами:</p>
+<ul>
+<li><strong>Загрузить последнее сохранение с сервера</strong> — восстановить последнее сохранённое состояние профиля</li>
+<li><strong>PPM элементов — дефолт</strong> — вернуть целевые значения N, P, K, Ca, Mg, S, Fe и др. к стандартному профилю (N=150, P=50, K=200, Ca=180, Mg=50…)</li>
+<li><strong>% состав солей</strong> — вернуть проценты солей и микро на стандартные значения (по чистым соединениям)</li>
+<li><strong>Сбросить всё</strong> — восстановить PPM до стандартного профиля и стандартные % одновременно</li>
+<li><strong>Загрузить из журнала</strong> — откатить профиль к любой записи журнала, у которой есть снимок</li>
+</ul>
+</div><!-- /tools -->
+<!-- ========= АЛГОРИТМ ========= -->
+<div class="d-none" data-help-pane="algorithm">
+<h4>Полный алгоритм работы</h4>
+<ol>
+<li>Определите стадию роста (вегетация / цветение / плодоношение)</li>
+<li>Откалибруйте pH и EC метры. При необходимости — водоподготовка</li>
+<li>Укажите состав солей (% элементов с упаковки). Пример для Ca(NO₃)₂·4H₂O: Ca~17%, N~12%, NH₄~0.7% (или CaO~24%, если на упаковке оксиды)</li>
+<li>Просчитайте профиль: целевые макро/микро и соотношения (K:N, K:Ca, K:Mg)</li>
+<li>Приготовьте концентраты А, Б и Микро по заданному объёму</li>
+<li>Отмеряйте весами (г) или шприцом (мл). Для перевода мл⇄г используйте плотность</li>
+<li>Соберите A и B: Ca отдельно от фосфатов/сульфатов, растворяйте по одному</li>
+<li>pH можно «раскачивать» соотношением NH₄:NO₃ (больше NH₄ → кислее)</li>
+<li>Контролируйте EC, при необходимости разбавляйте чистой водой</li>
+<li>Не выливайте раствор — используйте «Корректор» для доведения</li>
+<li>Ведите журнал: сохраняйте профиль, фото и комментарии после каждого замеса</li>
+</ol>
+<div class="tip">
+<div class="tip-title">Советы</div>
+<ul>
+<li>«Тяжёлая» вода (EC &gt; 0.5 из-под крана) — используйте осмос или нейтрализуйте щёлочность кислотой перед расчётом</li>
+<li>Смотрите осмотическое давление в панели — при высоком EC в жару стресс вдвойне</li>
+<li>ECion ≠ EC? Пересмотрите % солей — возможно, несоответствие реального состава</li>
+<li>Малые дозы солей (мг) взвешивайте на ювелирных весах (0.01 г точность)</li>
+</ul>
+</div>
+<!-- Практика по цитрусовым встроена в основной тур (кнопка 🎓 «Обучение» на тулбаре) -->
+</div><!-- /algorithm -->
+<script>
+                (function() {
+                    const tabs = document.querySelectorAll('[data-help-section]');
+                    const panes = document.querySelectorAll('[data-help-pane]');
+                    tabs.forEach(tab => {
+                        tab.addEventListener('click', () => {
+                            tabs.forEach(t => t.classList.remove('active'));
+                            panes.forEach(p => p.classList.add('d-none'));
+                            tab.classList.add('active');
+                            const pane = document.querySelector('[data-help-pane="' + tab.dataset.helpSection + '"]');
+                            pane?.classList.remove('d-none');
+                        });
+                    });
+                })();
+                </script>
+</div>
+</div>
+</div>
+<!-- Модалка: как вводить проценты -->
+<div class="modal-overlay" id="percent-help-modal">
+<div class="modal-box ohpg-max-w-600">
+<div class="modal-header">
+<h3>Как вводить проценты с упаковки</h3>
+<button class="modal-close">×</button>
+</div>
+<div class="modal-body">
+<h4>Как это работает</h4>
+<p>На упаковках указаны N (общий азот) и CaO (оксид кальция), а в калькуляторе — Ca, NO₃ и NH₄ отдельно.</p>
+<p>Подкручивайте Ca, NO₃, NH₄ до совпадения с упаковкой:</p>
+<div class="tip">
+<div class="tip-title">Формулы пересчёта</div>
+<p class="mb-1"><strong>N = NO₃ + NH₄</strong></p>
+<p class="mb-0"><strong>CaO = Ca × 1.4</strong> (или Ca = CaO ÷ 1.4)</p>
+</div>
+<h4 class="mt-3">Пример: Фертика (кальциевая селитра)</h4>
+<p>На упаковке: <strong>N 17%</strong>, <strong>CaO 32%</strong></p>
+<p>Вводим в калькулятор:</p>
+<ul>
+<li><strong>Ca:</strong> 32 ÷ 1.4 = <strong>22.9%</strong> → подсказка покажет CaO = 32%</li>
+<li><strong>NO₃:</strong> 16.8%</li>
+<li><strong>NH₄:</strong> 0.2%</li>
+<li>Подсказка покажет <strong>N = 17%</strong> ✓</li>
+</ul>
+<h4 class="mt-3">Все коэффициенты пересчёта</h4>
+<table class="table table-sm table-bordered">
+<thead>
+<tr>
+<th>Элемент</th>
+<th>Оксид</th>
+<th>Множитель</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Ca</td><td>CaO</td><td>× 1.40</td></tr>
+<tr><td>K</td><td>K₂O</td><td>× 1.20</td></tr>
+<tr><td>Mg</td><td>MgO</td><td>× 1.66</td></tr>
+<tr><td>P</td><td>P₂O₅</td><td>× 2.29</td></tr>
+<tr><td>S</td><td>SO₃</td><td>× 2.50</td></tr>
+</tbody>
+</table>
+<h4 class="mt-3">Влияние воды кристаллизации</h4>
+<p>Чем больше воды в соли, тем меньше % элементов:</p>
+<table class="table table-sm table-bordered">
+<thead>
+<tr>
+<th>Форма</th>
+<th>Ca</th>
+<th>N</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ca(NO₃)₂ безводная</td>
+<td>24.4%</td>
+<td>17.1%</td>
+</tr>
+<tr>
+<td>Ca(NO₃)₂·H₂O</td>
+<td>22.0%</td>
+<td>15.4%</td>
+</tr>
+<tr>
+<td>Ca(NO₃)₂·4H₂O</td>
+<td>17.0%</td>
+<td>11.9%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- Модалка: Совместимость элементов -->
+<div aria-hidden="true" aria-labelledby="blockingModalLabel" class="modal fade" id="blockingModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title" id="blockingModalLabel">
+<i class="bi bi-shield-check text-secondary me-2"></i>
+                        Совместимость элементов
+                    </h5>
+<button aria-label="Закрыть" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+</div>
+<div class="modal-body">
+<div class="ohpg-blocking-content" id="blocking-content">
+<div class="row g-3">
+<div class="col-6">
+<div class="blocking-group">
+<div class="ohpg-title-bold">Макро</div>
+<div class="mb-1"><span class="ohpg-el">NH₄</span> <span class="text-success">→P</span> <span class="text-danger">⊗Ca,Mg</span></div>
+<div class="mb-1"><span class="ohpg-el">NO₃</span> <span class="text-success">→Ca,Mg</span></div>
+<div class="mb-1"><span class="ohpg-el">P</span> <span class="text-success">→K</span> <span class="text-danger">⊗Zn,Fe</span></div>
+<div class="mb-1"><span class="ohpg-el">K</span> <span class="text-danger">⊗Ca,Mg</span></div>
+<div class="mb-1"><span class="ohpg-el">Ca</span> <span class="text-success">→NO₃</span> <span class="text-danger">⊗K,Mg</span>
+</div>
+<div class="mb-1"><span class="ohpg-el">Mg</span> <span class="text-danger">⊗K</span></div>
+<div class="mb-1"><span class="ohpg-el">S</span> <span class="text-danger">⊗Mo</span></div>
+</div>
+</div>
+<div class="col-6">
+<div class="blocking-group">
+<div class="ohpg-title-bold">Микро</div>
+<div class="mb-1"><span class="ohpg-el">Fe</span> <span class="text-success">→Mn</span> <span class="text-danger">⊗Zn,Cu</span>
+</div>
+<div class="mb-1"><span class="ohpg-el">Zn</span> <span class="text-danger">⊗Fe</span></div>
+<div class="mb-1"><span class="ohpg-el">Cu</span> <span class="text-success">→Fe</span> <span class="text-danger">⊗Mn</span></div>
+<div class="mb-1"><span class="ohpg-el">Mn</span> <span class="text-success">→Fe</span> <span class="text-danger">⊗Cu</span></div>
+<div class="mb-1"><span class="ohpg-el">Mo</span> <span class="text-danger">⊗S</span></div>
+<div class="mb-1"><span class="ohpg-el">B</span> <span class="text-success">→Ca</span></div>
+</div>
+</div>
+</div>
+<div class="mt-3 text-center ohpg-blocking-legend">
+<span class="text-success">→</span> помогает усвоению
+                            <span class="text-danger ms-3">⊗</span> блокирует
+                        </div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Модалка: Мои концентраты -->
+<!-- Модалка: Инструкция по приготовлению концентрата (для всех пользователей) -->
+<div aria-hidden="true" aria-labelledby="concHelpModalLabel" class="modal fade" id="concHelpModal" tabindex="-1">
+<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header bg-primary text-white">
+<h5 class="modal-title" id="concHelpModalLabel">
+<i class="bi bi-question-circle me-2"></i>Как приготовить концентрат
+                    </h5>
+<button aria-label="Close" class="btn-close btn-close-white" data-bs-dismiss="modal" type="button"></button>
+</div>
+<div class="modal-body">
+<!-- Вкладки -->
+<ul class="nav nav-tabs mb-3" id="concHelpTabs" role="tablist">
+<li class="nav-item" role="presentation">
+<button class="nav-link active" data-bs-target="#tab-abc" data-bs-toggle="tab" id="tab-abc-btn" role="tab" type="button">А / Б / В</button>
+</li>
+<li class="nav-item" role="presentation">
+<button class="nav-link" data-bs-target="#tab-mono" data-bs-toggle="tab" id="tab-mono-btn" role="tab" type="button">Моно</button>
+</li>
+</ul>
+<div class="tab-content">
+<!-- Вкладка А/Б/В -->
+<div class="tab-pane fade show active" id="tab-abc" role="tabpanel">
+<!-- Почему три концентрата -->
+<div class="alert alert-warning py-2 px-3 mb-3 small">
+<strong>⚠️ Почему А и Б раздельно?</strong>
+                        Ca²⁺ из концентрата А и SO₄²⁻/PO₄³⁻ из концентрата Б образуют нерастворимый осадок при смешивании в концентрированном виде. В рабочем растворе (разбавление 1:100+) они безопасно сосуществуют.
+                    </div>
+<!-- Концентрат А -->
+<div class="conc-help-block conc-help-a mb-3">
+<div class="conc-help-title">
+<span class="conc-help-badge" style="background:#d97706;color:#fff;">А</span>
+                            Концентрат А — Нитраты
+                            <small class="text-muted ms-2">Ca(NO₃)₂, KNO₃, NH₄NO₃, Mg(NO₃)₂, CaCl₂</small>
+</div>
+<ol class="small mb-0 mt-2">
+<li class="mb-1">Взвесьте все соли А согласно расчёту</li>
+<li class="mb-1">Отметьте риску — налейте воду до объёма тары А/Б (обычно 100 л) и сделайте метку</li>
+<li class="mb-1">Вылейте воду, засыпьте соли в ёмкость</li>
+<li class="mb-1">Залейте горячей водой (~60–80°C) на 2/3 объёма, перемешайте/потрясите до полного растворения</li>
+<li class="mb-0">Доведите холодной водой до риски</li>
+</ol>
+<div class="conc-help-tip mt-2">
+                            💡 Ca(NO₃)₂ хорошо растворяется даже в холодной воде. NH₄NO₃ — в горячей.
+                        </div>
+</div>
+<!-- Концентрат Б -->
+<div class="conc-help-block conc-help-b mb-3">
+<div class="conc-help-title">
+<span class="conc-help-badge" style="background:#2563eb;color:#fff;">Б</span>
+                            Концентрат Б — Сульфаты/Фосфаты
+                            <small class="text-muted ms-2">MgSO₄, KH₂PO₄, K₂SO₄</small>
+</div>
+<ol class="small mb-0 mt-2">
+<li class="mb-1">Взвесьте соли Б согласно расчёту</li>
+<li class="mb-1">Растворяйте в отдельной ёмкости — <strong>не в ёмкости А!</strong></li>
+<li class="mb-1">MgSO₄·7H₂O хорошо растворяется в горячей воде (~50°C)</li>
+<li class="mb-1">KH₂PO₄ растворяется медленнее — перемешивайте тщательно</li>
+<li class="mb-0">Доведите до риски объёма тары А/Б</li>
+</ol>
+<div class="conc-help-tip mt-2">
+                            ⚠️ Никогда не смешивайте А и Б в концентрированном виде — выпадет осадок!
+                        </div>
+</div>
+<!-- Концентрат В (Микро) -->
+<div class="conc-help-block conc-help-c mb-3">
+<div class="conc-help-title">
+<span class="conc-help-badge" style="background:#16a34a;color:#fff;">В</span>
+                            Концентрат В — Микроэлементы
+                            <small class="text-muted ms-2">Fe, Mn, Zn, Cu, Mo, B, Co, Si</small>
+</div>
+<ol class="small mb-0 mt-2">
+<li class="mb-1">Взвесьте микросоли или отмерьте комплексный хелат согласно расчёту</li>
+<li class="mb-1">Растворяйте в отдельной ёмкости В — объём указан в калькуляторе (обычно 1000 л)</li>
+<li class="mb-1">Для хелатов (EDTA) — использовать воду 20–40°C, не кипяток</li>
+<li class="mb-0">Доведите до метки объёма В</li>
+</ol>
+<div class="conc-help-tip mt-2">
+                            💡 Хелатный комплекс (Plantafol, Мастер и т.д.) можно растворять отдельно и добавлять в бак В.
+                        </div>
+</div>
+<!-- Общие шаги -->
+<hr class="my-2"/>
+<div class="small text-muted">
+<strong>Общий принцип (для каждого концентрата):</strong>
+<ol class="mb-0 mt-1">
+<li>Взвесьте соли → отметьте риску объёма тары → вылейте воду → засыпьте соли</li>
+<li>Залейте горячей водой на 2/3 → растворите → доведите холодной до риски</li>
+<li>Проверка: масса готового раствора = масса воды + масса солей</li>
+</ol>
+</div>
+</div>
+<!-- Вкладка Моно -->
+<div class="tab-pane fade" id="tab-mono" role="tabpanel">
+<svg style="width:100%;height:auto;max-width:720px;display:block;margin:0 auto" viewbox="0 0 720 340" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<lineargradient id="mwg" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#60a5fa;stop-opacity:0.7"></stop><stop offset="100%" style="stop-color:#3b82f6;stop-opacity:0.9"></stop></lineargradient>
+<lineargradient id="mhwg" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#fbbf24;stop-opacity:0.6"></stop><stop offset="100%" style="stop-color:#f59e0b;stop-opacity:0.8"></stop></lineargradient>
+<lineargradient id="msg" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#34d399;stop-opacity:0.8"></stop><stop offset="100%" style="stop-color:#10b981;stop-opacity:1"></stop></lineargradient>
+<lineargradient id="mrg" x1="0%" x2="0%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#a78bfa;stop-opacity:0.7"></stop><stop offset="100%" style="stop-color:#8b5cf6;stop-opacity:0.9"></stop></lineargradient>
+</defs>
+<g transform="translate(10,30)"><circle cx="50" cy="0" fill="#fbbf24" r="16"></circle><text fill="#1f2937" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">1</text><rect fill="#f3f4f6" height="100" rx="8" stroke="#d1d5db" stroke-width="2" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><text fill="#6b7280" font-size="9" text-anchor="middle" x="50" y="70">Пустая</text><text fill="#6b7280" font-size="9" text-anchor="middle" x="50" y="82">ёмкость</text><rect fill="#e5e7eb" height="20" rx="3" stroke="#d1d5db" width="70" x="15" y="130"></rect><text fill="#374151" font-size="10" text-anchor="middle" x="50" y="144">0 г</text></g>
+<g transform="translate(130,30)"><circle cx="50" cy="0" fill="#fbbf24" r="16"></circle><text fill="#1f2937" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">2</text><rect fill="#f3f4f6" height="100" rx="8" stroke="#d1d5db" stroke-width="2" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><rect fill="url(#mwg)" height="88" rx="6" width="56" x="22" y="35"></rect><line stroke="#ef4444" stroke-width="2" x1="80" x2="95" y1="35" y2="35"></line><text fill="#ef4444" font-size="8" x="98" y="39">риска</text><text fill="white" font-size="9" font-weight="bold" text-anchor="middle" x="50" y="75">Вода</text><rect fill="#e5e7eb" height="20" rx="3" stroke="#d1d5db" width="70" x="15" y="130"></rect><text fill="#374151" font-size="10" text-anchor="middle" x="50" y="144">1500 г</text></g>
+<g transform="translate(250,30)"><circle cx="50" cy="0" fill="#fbbf24" r="16"></circle><text fill="#1f2937" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">3</text><rect fill="#f3f4f6" height="100" rx="8" stroke="#d1d5db" stroke-width="2" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><rect fill="url(#msg)" height="28" rx="4" width="56" x="22" y="95"></rect><text fill="white" font-size="9" font-weight="bold" text-anchor="middle" x="50" y="113">соль</text><rect fill="#e5e7eb" height="20" rx="3" stroke="#d1d5db" width="70" x="15" y="130"></rect><text fill="#374151" font-size="10" text-anchor="middle" x="50" y="144">150 г</text></g>
+<g transform="translate(370,30)"><circle cx="50" cy="0" fill="#fbbf24" r="16"></circle><text fill="#1f2937" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">4</text><rect fill="#f3f4f6" height="100" rx="8" stroke="#d1d5db" stroke-width="2" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><rect fill="url(#msg)" height="28" rx="4" width="56" x="22" y="95"></rect><rect fill="url(#mhwg)" height="40" rx="4" width="56" x="22" y="55"></rect><text fill="#92400e" font-size="8" font-weight="bold" text-anchor="middle" x="50" y="78">горячая</text><text fill="#92400e" font-size="8" font-weight="bold" text-anchor="middle" x="50" y="88">вода 2/3</text><text fill="white" font-size="9" font-weight="bold" text-anchor="middle" x="50" y="113">соль</text></g>
+<g transform="translate(490,30)"><circle cx="50" cy="0" fill="#fbbf24" r="16"></circle><text fill="#1f2937" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">5</text><g transform="rotate(-15,50,75)"><rect fill="#f3f4f6" height="100" rx="8" stroke="#d1d5db" stroke-width="2" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><rect fill="url(#mhwg)" height="78" rx="6" width="56" x="22" y="45"></rect></g><path d="M 30 60 Q 50 40, 70 60" fill="none" stroke="#374151" stroke-dasharray="4,2" stroke-width="2"></path><path d="M 30 90 Q 50 110, 70 90" fill="none" stroke="#374151" stroke-dasharray="4,2" stroke-width="2"></path><text fill="#374151" font-size="8" text-anchor="middle" x="50" y="145">трясём</text><text fill="#374151" font-size="8" text-anchor="middle" x="50" y="155">до растворения</text></g>
+<g transform="translate(610,30)"><circle cx="50" cy="0" fill="#10b981" r="16"></circle><text fill="white" font-size="14" font-weight="bold" text-anchor="middle" x="50" y="5">6</text><rect fill="#f3f4f6" height="100" rx="8" stroke="#10b981" stroke-width="3" width="60" x="20" y="25"></rect><rect fill="#9ca3af" height="10" rx="3" width="40" x="30" y="20"></rect><rect fill="url(#mrg)" height="88" rx="6" width="56" x="22" y="35"></rect><line stroke="#10b981" stroke-width="2" x1="80" x2="95" y1="35" y2="35"></line><text fill="white" font-size="8" font-weight="bold" text-anchor="middle" x="50" y="65">Готово!</text><text fill="white" font-size="7" text-anchor="middle" x="50" y="78">1.5 л раствора</text><text fill="white" font-size="7" text-anchor="middle" x="50" y="100">150г / 1.5л</text><text fill="white" font-size="8" font-weight="bold" text-anchor="middle" x="50" y="112">= 100 г/л</text><rect fill="#d1fae5" height="20" rx="3" stroke="#10b981" width="70" x="15" y="130"></rect><text fill="#065f46" font-size="10" font-weight="bold" text-anchor="middle" x="50" y="144">1650 г</text></g>
+<g fill="#9ca3af"><polygon points="105,95 115,90 115,100"></polygon><polygon points="225,95 235,90 235,100"></polygon><polygon points="345,95 355,90 355,100"></polygon><polygon points="465,95 475,90 475,100"></polygon><polygon points="585,95 595,90 595,100"></polygon></g>
+<text fill="#6b7280" font-size="10" text-anchor="middle" x="360" y="185">Плотность готового раствора: масса / объём = 1650г / 1500мл = 1.1 г/мл</text>
+<g transform="translate(0,200)">
+<rect fill="#fef3c7" height="55" rx="6" stroke="#fbbf24" width="220" x="10" y="10"></rect><text fill="#92400e" font-size="9" font-weight="bold" x="20" y="30">Водяная баня</text><text fill="#78350f" font-size="8" x="20" y="45">Если соль плохо растворяется -</text><text fill="#78350f" font-size="8" x="20" y="57">поставьте ёмкость в таз с горячей водой</text>
+<rect fill="#dbeafe" height="55" rx="6" stroke="#3b82f6" width="220" x="250" y="10"></rect><text fill="#1e40af" font-size="9" font-weight="bold" x="260" y="30">Важно!</text><text fill="#1e3a8a" font-size="8" x="260" y="45">Доливайте воду до риски ПОСЛЕ</text><text fill="#1e3a8a" font-size="8" x="260" y="57">полного растворения соли</text>
+<rect fill="#d1fae5" height="55" rx="6" stroke="#10b981" width="220" x="490" y="10"></rect><text fill="#065f46" font-size="9" font-weight="bold" x="500" y="30">Проверка</text><text fill="#064e3b" font-size="8" x="500" y="45">Взвесьте готовый раствор - масса</text><text fill="#064e3b" font-size="8" x="500" y="57">должна быть больше объёма воды</text>
+</g>
+</svg>
+<hr class="my-3"/>
+<ol class="small mb-0">
+<li class="mb-2"><strong>Взвесьте соль</strong> согласно расчёту калькулятора</li>
+<li class="mb-2"><strong>Отметьте риску</strong> — налейте воду нужного объёма и сделайте метку</li>
+<li class="mb-2"><strong>Вылейте воду</strong> и насыпьте соль в пустую ёмкость</li>
+<li class="mb-2"><strong>Залейте горячей водой</strong> (~60-80°C) на 2/3 объёма</li>
+<li class="mb-2"><strong>Трясите до растворения</strong> — можно в тазу с горячей водой</li>
+<li class="mb-0"><strong>Доведите до риски</strong> холодной водой после растворения</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-primary" data-bs-dismiss="modal" type="button">Понятно</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Модальное окно с инструкцией для печати -->
+<div aria-hidden="true" aria-labelledby="printInstructionsModalLabel" class="modal fade" id="printInstructionsModal" tabindex="-1">
+<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title" id="printInstructionsModalLabel"><i class="bi bi-printer"></i> Печать с инструкцией</h5>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+</div>
+<div class="modal-body print-instructions-content" id="print-instructions-content">
+<!-- Данные расчёта для печати -->
+<div class="print-calc-summary">
+<h4>Расчёт питательного раствора</h4>
+<div class="print-recipe-info">
+<p><strong>Профиль:</strong> <span id="print-profile-name">OHPG</span></p>
+<p><strong>EC:</strong> <span id="print-ec">-</span> mS/cm | <strong>Объём:</strong> <span id="print-litres">-</span> л</p>
+</div>
+<div class="print-salts-table" id="print-salts-table">
+<!-- Таблица солей будет заполнена JS -->
+</div>
+</div>
+<hr class="print-divider"/>
+<!-- ИНСТРУКЦИЯ -->
+<div class="print-instructions">
+<h3 class="text-center mb-4">Инструкция по приготовлению питательных растворов</h3>
+<!-- 1. Общие правила -->
+<div class="instruction-section">
+<h4><span class="section-num">1</span> Общие правила</h4>
+<ul>
+<li><strong>Порядок важен:</strong> всегда растворяйте соли по одной, полностью растворяя каждую перед добавлением следующей</li>
+<li><strong>Температура воды:</strong> используйте тёплую воду (30-40°C) для лучшего растворения. Для концентратов можно 60-80°C</li>
+<li><strong>Кальций отдельно:</strong> НИКОГДА не смешивайте концентрированные растворы кальция с сульфатами и фосфатами — выпадет осадок!</li>
+<li><strong>Точность:</strong> используйте точные весы (0.01г для микро, 0.1г для макро). Погрешность ±5% допустима</li>
+<li><strong>Вода:</strong> используйте осмос или мягкую воду. Жёсткая вода добавит лишний кальций и магний</li>
+<li><strong>Хранение:</strong> готовый раствор использовать в течение недели. Концентраты хранятся месяцами в тёмном месте</li>
+</ul>
+</div>
+<!-- 2. Из сухих солей на 5л -->
+<div class="instruction-section">
+<h4><span class="section-num">2</span> Приготовление из сухих солей (на 5 литров)</h4>
+<p class="instruction-intro">Самый простой способ для небольших объёмов. Подходит для домашнего использования.</p>
+<ol>
+<li>Налейте в ёмкость 4 литра тёплой воды (оставьте место для долива)</li>
+<li>Взвесьте каждую соль согласно колонке «г/л» в таблице выше</li>
+<li>Добавляйте соли по порядку, размешивая до полного растворения:
+                                    <ul>
+<li>Сначала кальциевую селитру (Ca(NO₃)₂)</li>
+<li>Затем калиевую селитру (KNO₃)</li>
+<li>Сульфат магния (MgSO₄)</li>
+<li>Монофосфат калия (KH₂PO₄)</li>
+<li>Остальные соли по необходимости</li>
+</ul>
+</li>
+<li>Добавьте микроэлементы (отдельно растворённые в небольшом количестве воды)</li>
+<li>Доведите объём до 5 литров, долив воды</li>
+<li>Проверьте EC и pH, скорректируйте при необходимости</li>
+</ol>
+</div>
+<!-- 3. Концентраты А и Б -->
+<div class="instruction-section">
+<h4><span class="section-num">3</span> Приготовление концентратов А и Б</h4>
+<p class="instruction-intro">Концентраты удобны для многократного приготовления раствора. Обычно делают х100 или х200 концентрацию.</p>
+<div class="concentrate-box concentrate-a">
+<h5>Концентрат А (кальциевый)</h5>
+<p>Содержит кальций и часть азота. Объём 1 литр при х100:</p>
+<ul>
+<li>Кальциевая селитра — умножьте г/л на 100</li>
+<li>Можно добавить хелат железа (Fe-DTPA или Fe-EDTA)</li>
+</ul>
+</div>
+<div class="concentrate-box concentrate-b">
+<h5>Концентрат Б (бескальциевый)</h5>
+<p>Содержит фосфаты, сульфаты, остальные элементы. Объём 1 литр при х100:</p>
+<ul>
+<li>Калиевая селитра</li>
+<li>Сульфат магния</li>
+<li>Монофосфат калия</li>
+<li>Сульфат калия (если есть)</li>
+<li>Микроэлементы (кроме железа)</li>
+</ul>
+</div>
+<p><strong>Использование:</strong> добавляйте по 10 мл каждого концентрата на 1 литр воды (при х100). Сначала А, перемешать, затем Б.</p>
+</div>
+<!-- 4. Моноконцентраты -->
+<div class="instruction-section">
+<h4><span class="section-num">4</span> Моноконцентраты — что это и зачем</h4>
+<p class="instruction-intro">Моноконцентрат — это раствор одной соли. Даёт максимальную гибкость в корректировке рецепта.</p>
+<h5>Преимущества моноконцентратов:</h5>
+<ul>
+<li><strong>Гибкость:</strong> можно менять пропорции элементов без пересчёта всего рецепта</li>
+<li><strong>Корректировка:</strong> легко добавить недостающий элемент по результатам анализа</li>
+<li><strong>Долговечность:</strong> каждый концентрат хранится отдельно, нет риска выпадения осадка</li>
+<li><strong>Точность:</strong> отмерять жидкость точнее, чем взвешивать малые количества сухих солей</li>
+</ul>
+<h5>Как готовить:</h5>
+<ol>
+<li>Определите концентрацию (г/л) для каждой соли — см. колонку «г/л» в таблице</li>
+<li>Отметьте риску на ёмкости (обычно 0.5л или 1л)</li>
+<li>Взвесьте соль, насыпьте в пустую ёмкость</li>
+<li>Залейте горячей водой (~60-80°C) на 2/3 объёма</li>
+<li>Трясите/мешайте до полного растворения</li>
+<li>Остудите и доведите до риски холодной водой</li>
+<li>Подпишите ёмкость: название соли, концентрация, дата</li>
+</ol>
+<p><strong>Использование:</strong> отмеряйте нужное количество мл (см. колонку «мл» в таблице) каждого моноконцентрата.</p>
+</div>
+<!-- 5. А и Б из моноконцентратов -->
+<div class="instruction-section">
+<h4><span class="section-num">5</span> Сборка концентратов А и Б из моноконцентратов</h4>
+<p class="instruction-intro">Комбинированный подход: храните моноконцентраты, а перед использованием собирайте А и Б.</p>
+<div class="concentrate-box concentrate-a">
+<h5>Сборка концентрата А:</h5>
+<ol>
+<li>Возьмите чистую ёмкость нужного объёма</li>
+<li>Добавьте моноконцентрат кальциевой селитры (отмерьте по таблице)</li>
+<li>При необходимости добавьте моноконцентрат хелата железа</li>
+<li>Доведите до нужного объёма водой</li>
+</ol>
+</div>
+<div class="concentrate-box concentrate-b">
+<h5>Сборка концентрата Б:</h5>
+<ol>
+<li>Возьмите чистую ёмкость нужного объёма</li>
+<li>Добавляйте моноконцентраты по очереди:
+                                        <ul>
+<li>Калиевая селитра</li>
+<li>Сульфат магния</li>
+<li>Монофосфат калия</li>
+<li>Сульфат калия</li>
+<li>Микроэлементы</li>
+</ul>
+</li>
+<li>Перемешайте и доведите до объёма</li>
+</ol>
+</div>
+<div class="tip-box">
+<strong>Совет:</strong> такой подход позволяет быстро пересобрать концентраты под другой рецепт, не готовя соли заново.
+                            </div>
+</div>
+</div><!-- /print-instructions -->
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Закрыть</button>
+<button class="btn btn-primary" id="btn-do-print" type="button"><i class="bi bi-printer"></i> Печать</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="container">
+
+</div>
+</div>
+
+
+<!-- Модалка глобального поиска -->
+<div aria-hidden="true" aria-labelledby="globalSearchModalLabel" class="modal fade" id="globalSearchModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered modal-lg">
+<div class="modal-content">
+<div class="modal-header border-0 pb-0">
+<div class="input-group">
+<span class="input-group-text bg-transparent border-0"><i class="bi bi-search"></i></span>
+<input autocomplete="off" class="form-control form-control-lg border-0 shadow-none" id="globalSearchInput" placeholder="Поиск по сайту..." type="text"/>
+<span class="input-group-text bg-transparent border-0 text-muted small">
+<kbd>Esc</kbd>
+</span>
+</div>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+</div>
+<div class="modal-body pt-0" style="max-height: 60vh; overflow-y: auto;">
+<div id="globalSearchResults">
+<div class="text-center text-muted py-4" id="searchPlaceholder">
+<i class="bi bi-search fs-1 d-block mb-2"></i>
+                        Начните вводить для поиска
+                    </div>
+</div>
+</div>
+<div class="modal-footer border-0 pt-0 justify-content-center">
+<small class="text-muted">
+<kbd>Enter</kbd> перейти  
+                    <kbd>↑</kbd><kbd>↓</kbd> навигация  
+                    <kbd>Esc</kbd> закрыть
+                </small>
+</div>
+</div>
+</div>
+</div>
+
+
+
+<!-- Deferred non-critical scripts: Chart.js, Driver.js, tours -->
+
+
+
+
+<script src="./static/js/driver.min.js"></script>
+<script src="./static/js/tour-welcome.js"></script>
+
+<!-- Service Worker для PWA -->
+
+</body>
+</html>
